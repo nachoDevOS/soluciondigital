@@ -25,8 +25,8 @@ class RoleController extends Controller
 
         $rolesData = $roles->map(function (Role $role) {
             return [
-                'id'          => $role->id,
-                'name'        => $role->name,
+                'id' => $role->id,
+                'name' => $role->name,
                 // pluck('name') convierte colección de objetos Permission a array de strings.
                 // sort() ordena alfabéticamente. values() resetea los índices del array.
                 'permissions' => $role->permissions->pluck('name')->sort()->values(),
@@ -40,7 +40,7 @@ class RoleController extends Controller
         $allPermissions = Permission::orderBy('name')->pluck('name');
 
         return Inertia::render('admin/roles/Index', [
-            'roles'          => $rolesData,
+            'roles' => $rolesData,
             'allPermissions' => $allPermissions,
         ]);
     }
@@ -57,17 +57,17 @@ class RoleController extends Controller
         $validated = $request->validate([
             // name: obligatorio, solo letras minúsculas, números y guiones (formato kebab-case).
             // unique:roles,name → no puede existir ya en la tabla roles.
-            'name'          => ['required', 'string', 'regex:/^[a-z0-9\-]+$/', 'max:50', 'unique:roles,name'],
+            'name' => ['required', 'string', 'regex:/^[a-z0-9\-]+$/', 'max:50', 'unique:roles,name'],
             // permissions: array opcional (un rol puede crearse sin permisos).
-            'permissions'   => ['array'],
+            'permissions' => ['array'],
             // Cada elemento del array debe ser un nombre de permiso existente en la BD.
             'permissions.*' => ['string', 'exists:permissions,name'],
         ], [
             // Mensajes de error personalizados en español.
             'name.required' => 'El nombre del rol es obligatorio.',
-            'name.regex'    => 'Solo minúsculas, números y guiones (ej: mi-rol).',
-            'name.unique'   => 'Ya existe un rol con ese nombre.',
-            'name.max'      => 'El nombre no puede superar 50 caracteres.',
+            'name.regex' => 'Solo minúsculas, números y guiones (ej: mi-rol).',
+            'name.unique' => 'Ya existe un rol con ese nombre.',
+            'name.max' => 'El nombre no puede superar 50 caracteres.',
         ]);
 
         // Crea el rol en la tabla 'roles' de la base de datos.
@@ -92,8 +92,15 @@ class RoleController extends Controller
      */
     public function update(Request $request, Role $role): RedirectResponse
     {
+        // super-admin siempre tiene todos los permisos (lo gestiona el seeder).
+        // Editarlo desde la UI podría dejar el sistema sin nadie capaz de gestionar roles.
+        if ($role->name === 'super-admin') {
+            return redirect()->route('admin.roles')
+                ->with('toast', ['type' => 'error', 'message' => 'El rol super-admin no se puede modificar.']);
+        }
+
         $validated = $request->validate([
-            'permissions'   => ['array'],
+            'permissions' => ['array'],
             'permissions.*' => ['string', 'exists:permissions,name'],
         ]);
 

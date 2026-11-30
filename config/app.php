@@ -15,6 +15,10 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
+    // Usuario super-admin creado por DatabaseSeeder.
+    'admin_email' => env('ADMIN_EMAIL', 'admin@soluciondigital.dev'),
+    'admin_password' => env('ADMIN_PASSWORD'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment

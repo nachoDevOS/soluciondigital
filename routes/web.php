@@ -21,6 +21,7 @@ Route::get('/sitemap.xml', function () {
         ['url' => url('/about'),    'priority' => '0.7',  'changefreq' => 'monthly'],
         ['url' => url('/contact'),  'priority' => '0.6',  'changefreq' => 'monthly'],
     ];
+
     return response()
         ->view('sitemap', compact('pages'))
         ->header('Content-Type', 'application/xml');
@@ -30,7 +31,10 @@ Route::get('/contact', fn () => inertia('public/Contact'))->name('contact');
 
 // El formulario de contacto hace POST a este endpoint → ContactController::store
 // valida los campos y retorna un flash toast al frontend.
-Route::post('/contact', [ContactController::class, 'store'])->name('contact.store');
+// throttle:5,1 → máximo 5 envíos por minuto por IP (anti-spam).
+Route::post('/contact', [ContactController::class, 'store'])
+    ->middleware('throttle:5,1')
+    ->name('contact.store');
 
 // ─────────────────────────────────────────────
 // PANEL DE ADMINISTRACIÓN

@@ -368,7 +368,7 @@ const allPermissionsGrouped = computed(() => groupPermissions(allPermissions));
                             @click="openEdit(role)" → abre el modal pre-cargado con este rol.
                         -->
                         <button
-                            v-if="canEdit"
+                            v-if="canEdit && role.name !== 'super-admin'"
                             type="button"
                             class="flex size-8 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition-all hover:border-primary/50 hover:bg-primary/10 hover:text-primary"
                             title="Editar permisos"

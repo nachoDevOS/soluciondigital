@@ -17,15 +17,24 @@ class DatabaseSeeder extends Seeder
         // Si los roles no existen al hacer syncRoles(), Spatie lanzaría un error.
         $this->call(RolesAndPermissionsSeeder::class);
 
-        // updateOrCreate busca un usuario por email:
-        //   - Si existe → actualiza los campos del segundo array.
-        //   - Si no existe → crea un usuario nuevo con ambos arrays combinados.
-        // Esto hace que el seeder sea idempotente (seguro de correr múltiples veces).
-        $admin = User::updateOrCreate(
-            ['email' => 'admin@soluciondigital.dev'],
+        // La contraseña del admin sale de ADMIN_PASSWORD. En producción es obligatoria:
+        // nunca se crea un super-admin con la contraseña pública 'password'.
+        $password = config('app.admin_password');
+
+        if (blank($password)) {
+            if (app()->isProduction()) {
+                throw new \RuntimeException('Definí ADMIN_PASSWORD en el .env antes de correr el seeder en producción.');
+            }
+
+            $password = 'password';
+        }
+
+        // firstOrCreate: si el admin ya existe NO se toca su contraseña al re-seedear.
+        $admin = User::firstOrCreate(
+            ['email' => config('app.admin_email')],
             [
                 'name' => 'Administrador',
-                'password' => 'password',
+                'password' => $password,
                 'email_verified_at' => now(),
             ],
         );
