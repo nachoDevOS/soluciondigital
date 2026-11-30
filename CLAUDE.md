@@ -65,7 +65,8 @@ GET  /about          → public/About.vue
 GET  /contact        → public/Contact.vue
 POST /contact        → ContactController@store
 GET  /admin/dashboard → admin/dashboard/Index.vue    (auth+verified)
-GET  /admin/users     → admin/users/Index.vue        (auth+verified)
+GET  /admin/users     → admin/users/Index.vue        (auth+verified, permission:users.view)
+GET  /admin/roles     → admin/roles/Index.vue        (permission:roles.view; POST/PUT roles.edit)
 /settings/*           → routes/settings.php → admin/settings/*.vue
 ```
 
@@ -111,12 +112,10 @@ return back()->with(['toast' => ['type' => 'success', 'message' => 'OK']]);
 
 ### Vista Pública (`pages/public/Welcome.vue`)
 
-Landing page de **VetCare** — clínica veterinaria. Diseño generado con **Google Stitch MCP** (sistema "Sanidad Compasiva").
+Landing corporativa de **Solución Digital** (SaaS, punto de venta, chatbot, software a medida). Antes fue VetCare; ya no.
 
-- **Colores:** primario teal `#0d9488`, surface `#f9fafb`, dark bg `#111827`
-- **Tipografía:** Inter (Google Fonts)
-- **Secciones:** Hero → Stats → Servicios → Nosotros → Testimonios → Contacto → Footer
-- **Formulario:** POST `/contact` via Inertia, campos: `name`, `email`, `phone`, `business_type` (nombre mascota), `message`
+- **Secciones:** Hero → Proceso → Diagnóstico WhatsApp → SaaS → Soluciones → Beneficios → Portafolio → Testimonios → Planes → Contacto (+ modal login)
+- **Formulario:** POST `/contact` via Inertia (`throttle:5,1`), campos: `name`, `email`, `phone`, `business_type`, `message`. No envía email aún (TODO).
 - **Sin dependencias externas** — solo Lucide icons + vue-sonner
 
 Stitch project ID: `1229533722980827420` (privado, key en `.env` / config local)
@@ -126,6 +125,18 @@ Stitch project ID: `1229533722980827420` (privado, key en `.env` / config local)
   - `641–900px` — proof-grid 2 cols (tablet)
   - `≤640px` — hero-stats 3 cols, testimonials/solutions forzado 1 col
   - `≤480px` — nav oculta "Iniciar sesión" (accesible desde menú), hero h1 30px, sections padding reducido
+
+### Roles y permisos (Spatie)
+
+Roles `editor`, `admin`, `super-admin` en `RolesAndPermissionsSeeder`. Rutas admin protegidas con `->middleware('permission:x.view')`. Frontend: `usePermissions()` solo oculta UI, no protege. Rol `super-admin` no editable desde UI.
+
+### Seguridad
+
+`SecurityHeaders` middleware, `trustHosts()`, URL forzada a `APP_URL` en producción, seeder exige `ADMIN_PASSWORD` en producción, `User implements MustVerifyEmail`. Tests en `tests/Feature/SecurityTest.php`.
+
+### Documentación
+
+`docs/` — `SISTEMA.md` (visión general), `ESTRUCTURA.md` (archivo por archivo), `integraciones/<nombre>/` (plan.md + index.html por integración; `cobros-qr/` = central de cobros QR Red Enlace para sistemas cliente, no implementado). Actualizar al agregar módulos, rutas, tablas o permisos.
 
 ## Convenciones
 

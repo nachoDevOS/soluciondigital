@@ -2,6 +2,8 @@
 
 Plantilla de inicio completa con **sitio público** y **panel de administración**, construida con Laravel + Vue 3 + Inertia.js. Sin librerías de componentes externas — puro Vue con Tailwind CSS.
 
+> **Documentación completa del sistema:** [docs/README.md](docs/README.md): visión general, estructura archivo por archivo y plan de la central de cobros QR.
+
 ---
 
 ## Requisitos previos

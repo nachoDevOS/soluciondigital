@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Central de cobros QR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: technical architecture plan for the owner of several SaaS systems
+   IDEA an engineering sheet: system map, message timeline, then every step written out like a runbook
+   PICTURE the map of systems with the money path in green, and the clickable sequence of 14 steps
+   COLOUR white / black, one mint field in the header, green for the payment path
+   TYPE Space Grotesk 700 + Inter
+   LAYOUT title band, map, sequence, step runbook in 3 columns per step, edge cases, phases; stack under 900px */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c0d0d);--ink:light-dark(#0c0d0d,#eef0ef);--soft:light-dark(#5b605d,#a3aaa6);--line:light-dark(#d6d9d7,#2c302e);--mint:light-dark(#b8f5d0,#1f4a33);--pay:light-dark(#0b8a4a,#7fe3a8);--panel:light-dark(#f4f6f5,#151817);--bad:light-dark(#b42318,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:56px;scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:700;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,4.6vw,50px);text-wrap:balance;max-width:20ch}
+h2{font-size:clamp(24px,2.6vw,32px);margin-bottom:10px;text-wrap:balance}
+h3{font-size:19px;margin-bottom:6px}
+p{margin:0 0 12px;max-width:70ch}
+a{color:inherit}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.tight{padding-top:0}
+.wrap{max-width:1240px;margin:0 auto}
+.head{background:var(--mint)}
+.head .wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:end}
+.lead{font-size:17px;margin-top:16px}
+.facts{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.facts li{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.facts b,.k{font-family:"Space Grotesk",sans-serif;font-weight:700}
+nav.scroll{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:4px;padding:6px max(5vw,16px);white-space:nowrap}
+nav a{flex:none;text-decoration:none;padding:8px 12px;border-radius:8px;font-size:14px;font-weight:600}
+nav a:hover,nav a:focus-visible{background:var(--panel)}
+@media(max-width:900px){nav.scroll{position:static}}
+.scroll{overflow-x:auto}
+figure{margin:0}
+figure svg{display:block;width:100%;height:auto;min-width:760px}
+figcaption{color:var(--soft);font-size:14px;margin-top:10px;max-width:80ch}
+svg text{font-family:Inter,sans-serif;font-size:13px;fill:currentColor;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+svg .t{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:14px}
+svg .s{fill:var(--soft);font-size:12px}
+svg .box{fill:var(--bg);stroke:currentColor;stroke-width:1.5}
+svg .inner{fill:var(--panel);stroke:var(--line)}
+svg .zone{fill:var(--mint);stroke:none;opacity:.55}
+svg .ln{stroke:currentColor;stroke-width:1.5;fill:none}
+svg .py{stroke:var(--pay);stroke-width:2.5;fill:none}
+svg .pyt{fill:var(--pay);font-weight:600}
+svg .dash{stroke-dasharray:5 4}
+svg .life{stroke:var(--line);stroke-width:1.5}
+svg .hit{fill:transparent}
+svg a:hover .hit,svg a:focus .hit{fill:var(--panel)}
+svg .grp{fill:var(--panel);opacity:.6}
+svg .nd{fill:var(--bg);stroke:currentColor;stroke-width:1.5}
+svg .dec{fill:var(--mint);stroke:currentColor;stroke-width:1.5}
+svg .ok{fill:var(--bg);stroke:var(--pay);stroke-width:2.5}
+svg .bad{fill:var(--bg);stroke:var(--bad);stroke-width:1.5;stroke-dasharray:5 4}
+svg .badl{stroke:var(--bad);stroke-width:1.5;fill:none;stroke-dasharray:5 4}
+svg .badt{fill:var(--bad);font-weight:600}
+svg .mod{fill:var(--soft);font-size:11.5px;font-weight:600}
+svg .col{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:17px}
+svg a:hover .nd,svg a:focus .nd,svg a:hover .dec,svg a:focus .dec{stroke-width:3}
+.phase{display:flex;align-items:baseline;gap:12px;margin:34px 0 12px;padding-bottom:8px;border-bottom:2px solid var(--ink)}
+.phase:first-child{margin-top:0}
+.phase span{color:var(--soft);font-size:14px}
+.step{display:grid;grid-template-columns:72px minmax(0,1fr);gap:16px;padding:18px 0;border-bottom:1px solid var(--line)}
+.step:target{background:color-mix(in srgb,var(--mint) 40%,transparent);border-radius:10px}
+.num{font:700 40px/1 "Space Grotesk",sans-serif;text-align:right;padding-right:4px}
+.pay .num{color:var(--pay)}
+.who{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px;font-size:14px}
+.chip{border:1px solid var(--line);border-radius:99px;padding:2px 10px;white-space:nowrap;background:var(--bg)}
+.cols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr);gap:18px}
+.cols h4{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--soft)}
+.cols ul{margin:0;padding-left:18px;font-size:15px}
+.cols li{margin-bottom:4px}
+.cols p{font-size:15px}
+.fail li::marker{color:var(--bad)}
+pre{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:12.5px/1.5 ui-monospace,Consolas,monospace;overflow-x:auto;white-space:pre}
+code{font:13px/1.4 ui-monospace,Consolas,monospace;overflow-wrap:anywhere;background:var(--panel);padding:1px 5px;border-radius:4px}
+pre code{background:none;padding:0;font:inherit}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-weight:600;border-bottom:2px solid var(--ink);padding:8px 8px 6px}
+td{border-bottom:1px solid var(--line);padding:9px 8px;vertical-align:top}
+.m{font-weight:700;font-family:"Space Grotesk",sans-serif;white-space:nowrap}
+.tables{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:12px}
+.card{border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:var(--panel)}
+.card ul,.rules{margin:0;padding-left:18px}
+.card li{font-size:14px;margin-bottom:3px}
+.rules li{margin-bottom:8px}
+.cases{display:grid;grid-template-columns:repeat(auto-fit,minmax(18em,1fr));gap:14px}
+.cases .card p{font-size:15px;margin:0}
+.cases .card .k{display:block;margin-bottom:6px}
+.phases{display:grid;grid-template-columns:repeat(auto-fit,minmax(17em,1fr));gap:14px;counter-reset:f}
+.phases .card h3::before{counter-increment:f;content:"Fase " counter(f) "  ";color:var(--pay)}
+.phases .card p{font-size:14px;color:var(--soft);margin:8px 0 0}
+.q{border-left:4px solid var(--pay);padding:4px 0 4px 14px;margin-bottom:12px}
+.note{color:var(--soft);font-size:14px}
+@media(max-width:900px){.head .wrap,.grid2,.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.step{grid-template-columns:minmax(0,1fr);gap:4px}.num{text-align:left;font-size:32px}table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);font-weight:600;text-align:left}}
+</style>
+</head>
+<body>
+
+<header class="band head">
+  <div class="wrap">
+    <div>
+      <h1>Una central cobra, tus sistemas solo piden el QR</h1>
+      <p class="lead">Solución Digital es el único sistema conectado a Red Enlace. Los sistemas cliente piden el QR de su mensualidad por API, lo muestran y reciben el aviso cuando se pagó.</p>
+    </div>
+    <ul class="facts">
+      <li><b>Credenciales de Enlace:</b> solo en la central. Ningún sistema cliente las conoce.</li>
+      <li><b>El monto:</b> lo fija la central según el plan del cliente. El sistema cliente nunca lo manda.</li>
+      <li><b>El pago:</b> se confirma dos veces (aviso de Enlace + consulta de estado) antes de extender la suscripción.</li>
+    </ul>
+  </div>
+</header>
+
+<nav class="scroll" aria-label="Secciones">
+  <a href="#mapa">Mapa</a><a href="#flujo">Flujo interno</a><a href="#secuencia">Secuencia</a><a href="#pasos">Paso a paso</a><a href="#casos">Casos especiales</a><a href="#endpoints">Endpoints</a><a href="#datos">Tablas y reglas</a><a href="#fases">Fases</a><a href="#preguntas">Preguntas</a>
+</nav>
+
+<section class="band" id="mapa">
+  <div class="wrap">
+    <h2>Mapa de sistemas</h2>
+    <div class="scroll">
+      <figure>
+        <svg viewBox="0 0 1000 430" role="img" aria-label="Los sistemas cliente piden el QR a la central, la central lo crea en Red Enlace, quien paga lo hace desde la app de su banco, Enlace avisa a la central y la central avisa al sistema cliente.">
+          <defs>
+            <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+            <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--pay)"/></marker>
+          </defs>
+          <text x="20" y="40" class="s">Sistemas cliente (pagan mensualidad)</text>
+          <rect class="box" x="20" y="60" width="190" height="64" rx="8"/>
+          <text x="36" y="88" class="t">Sistema cliente A</text>
+          <text x="36" y="108" class="s">ej. Capresi</text>
+          <rect class="box" x="20" y="150" width="190" height="56" rx="8"/>
+          <text x="36" y="183" class="t">Sistema cliente B</text>
+          <rect class="box" x="20" y="230" width="190" height="56" rx="8"/>
+          <text x="36" y="263" class="t">Sistema cliente C …</text>
+          <text x="20" y="320" class="s">Cada uno con su token</text>
+          <text x="20" y="338" class="s">y su URL de aviso</text>
+          <rect class="zone" x="330" y="20" width="360" height="390" rx="12"/>
+          <text x="350" y="46" class="t">Central de cobros (Solución Digital)</text>
+          <rect class="inner" x="350" y="64" width="320" height="48" rx="6"/>
+          <text x="366" y="86" class="t">API /api/v1/billing</text>
+          <text x="366" y="103" class="s">token por sistema (Sanctum)</text>
+          <rect class="inner" x="350" y="126" width="320" height="48" rx="6"/>
+          <text x="366" y="148" class="t">Suscripciones y facturas</text>
+          <text x="366" y="165" class="s">genera la factura de cada mes</text>
+          <rect class="inner" x="350" y="188" width="320" height="48" rx="6"/>
+          <text x="366" y="210" class="t">Servicio de pagos QR</text>
+          <text x="366" y="227" class="s">habla con Enlace, guarda cada intento</text>
+          <rect class="inner" x="350" y="250" width="320" height="48" rx="6"/>
+          <text x="366" y="272" class="t">Webhook /webhooks/enlace</text>
+          <text x="366" y="289" class="s">recibe el aviso y lo verifica</text>
+          <rect class="inner" x="350" y="312" width="320" height="48" rx="6"/>
+          <text x="366" y="334" class="t">Panel admin</text>
+          <text x="366" y="351" class="s">clientes, planes, pagos, morosos</text>
+          <text x="350" y="392" class="s">Tarea programada: concilia pendientes y vence QR</text>
+          <rect class="box" x="790" y="150" width="190" height="64" rx="8"/>
+          <text x="806" y="178" class="t">Red Enlace</text>
+          <text x="806" y="198" class="s">API de cobro QR</text>
+          <rect class="box" x="790" y="320" width="190" height="64" rx="8"/>
+          <text x="806" y="348" class="t">App del banco</text>
+          <text x="806" y="368" class="s">de quien paga</text>
+          <line class="ln" x1="210" y1="80" x2="348" y2="84" marker-end="url(#a)"/>
+          <text x="279" y="72" text-anchor="middle">1 pide QR</text>
+          <line class="ln dash" x1="348" y1="98" x2="212" y2="104" marker-end="url(#a)"/>
+          <text x="279" y="124" text-anchor="middle">3 recibe QR</text>
+          <line class="ln" x1="670" y1="206" x2="788" y2="180" marker-end="url(#a)"/>
+          <text x="730" y="176" text-anchor="middle">2 crea QR</text>
+          <line class="py" x1="885" y1="320" x2="885" y2="216" marker-end="url(#g)"/>
+          <text x="895" y="272" class="pyt">4 paga</text>
+          <line class="py" x1="788" y1="204" x2="672" y2="270" marker-end="url(#g)"/>
+          <text x="742" y="262" class="pyt" text-anchor="middle">5 avisa</text>
+          <polyline class="py" points="350,282 250,282 250,118 212,118" marker-end="url(#g)"/>
+          <text x="258" y="214" class="pyt">6 confirma</text>
+          <text x="258" y="231" class="pyt">pago</text>
+        </svg>
+      </figure>
+    </div>
+    <figcaption>En negro, lo que pide el sistema cliente. En verde, el camino del dinero y sus avisos. Enlace nunca habla directo con el sistema cliente.</figcaption>
+  </div>
+</section>
+
+<section class="band tight" id="flujo">
+  <div class="wrap">
+    <h2>Dentro de la central: qué módulo hace qué, y en qué orden</h2>
+    <p>Dos recorridos. A la izquierda, cuando el sistema cliente pide el QR. A la derecha, cuando llega el pago. Arriba de cada caja dice qué módulo de la central la ejecuta; tocá una caja para ver ese paso en detalle.</p>
+    <div class="scroll"><figure><svg id="flow" role="img" aria-label="Diagrama de flujo interno de la central: pedir el QR pasa por API, facturas y servicio QR; confirmar el pago pasa por webhook, servicio QR, facturas y avisos, con sus decisiones."></svg></figure></div>
+    <figcaption>Entre los dos recorridos, la persona escanea y paga desde su banco (pasos 7 a 9). Rojo: se corta y no se cobra ni se extiende nada. Verde: termina bien.</figcaption>
+  </div>
+</section>
+
+<section class="band tight" id="secuencia">
+  <div class="wrap">
+    <h2>Un pago de mensualidad en 14 mensajes</h2>
+    <div class="scroll"><figure><svg id="seq" role="img" aria-label="Secuencia de 14 mensajes desde que el usuario del sistema cliente pide pagar hasta que ve el pago confirmado."></svg></figure></div>
+    <figcaption>Tocá cualquier fila para ver ese paso en detalle. Las líneas punteadas son respuestas.</figcaption>
+  </div>
+</section>
+
+<section class="band tight" id="pasos">
+  <div class="wrap" id="steps"></div>
+  <div class="wrap"><p class="note" style="margin-top:14px">Los JSON son ejemplos con datos inventados. Los campos que manda y recibe Red Enlace se ajustan cuando lea su documentación.</p></div>
+</section>
+
+<section class="band tight" id="casos">
+  <div class="wrap">
+    <h2>Cuando algo no sale como en el camino feliz</h2>
+    <div class="cases" id="cases"></div>
+  </div>
+</section>
+
+<section class="band tight" id="endpoints">
+  <div class="wrap">
+    <h2>Endpoints de la central</h2>
+    <table class="stack">
+      <thead><tr><th>Método</th><th>Ruta</th><th>Quién llama</th><th>Para qué</th></tr></thead>
+      <tbody id="eps"></tbody>
+    </table>
+  </div>
+</section>
+
+<section class="band tight" id="datos">
+  <div class="wrap grid2">
+    <div>
+      <h2>Tablas nuevas en la central</h2>
+      <div class="tables" id="tbls"></div>
+    </div>
+    <div>
+      <h2>Reglas que no se negocian</h2>
+      <ol class="rules" id="rules"></ol>
+    </div>
+  </div>
+</section>
+
+<section class="band tight" id="fases">
+  <div class="wrap">
+    <h2>Orden de construcción</h2>
+    <p>Cada fase termina con tests y se puede probar sola. Los sistemas cliente recién se tocan en la última.</p>
+    <div class="phases" id="phases"></div>
+  </div>
+</section>
+
+<section class="band tight" id="preguntas">
+  <div class="wrap">
+    <h2>Falta que me confirmes</h2>
+    <div class="grid2" id="qs"></div>
+  </div>
+</section>
+
+<script>
+{
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const L = ['Usuario','Sistema cliente','Central SD','Red Enlace','App banco'];
+
+const groups = [
+  ['A','Pedir el QR','pasos 1 a 7, tarda 1 a 3 segundos',0,6],
+  ['B','Pagar','pasos 8 y 9, lo hace la persona desde su banco',7,8],
+  ['C','Confirmar','pasos 10 a 12, todo dentro de la central',9,11],
+  ['D','Avisar','pasos 13 y 14, la central le cuenta al sistema cliente',12,13]
+];
+
+const steps = [
+ {a:0,b:1,k:'',t:'Pagar mensualidad',
+  what:['En el sistema cliente aparece el aviso "Tu mensualidad de diciembre está pendiente: Bs 300". Ese dato vino antes de GET /subscription.','El usuario toca "Pagar con QR". El sistema cliente no calcula montos: solo sabe el id de la factura pendiente.'],
+  data:'Factura pendiente que el sistema cliente ya conoce:\n{ "invoice": "inv_8F2K", "period": "2026-12",\n  "amount": "300.00", "due": "2026-12-05" }',
+  check:['El botón solo aparece si hay una factura pendiente.','Doble clic: el botón se desactiva mientras espera.'],
+  fail:['Si el sistema cliente no tiene el dato en caché, lo pide a GET /subscription antes de mostrar el botón.']},
+ {a:1,b:2,k:'',t:'Pedir el QR a la central',
+  what:['El servidor del sistema cliente (no el navegador) llama a la central con su token.','El token vive en el .env del sistema cliente, nunca en el JavaScript del navegador.'],
+  data:'POST /api/v1/billing/invoices/inv_8F2K/qr\nAuthorization: Bearer <token del sistema cliente>\nAccept: application/json\n\n(sin cuerpo: el monto no se manda)',
+  check:['Token válido, no revocado, con permiso billing:pay (Sanctum).','La factura es de este cliente; si no, 404 (no se revela que existe).','Límite: 10 pedidos por minuto por token.'],
+  fail:['401 token malo o revocado.','404 factura de otro cliente o inexistente.','409 la factura ya está pagada.','429 demasiados pedidos.']},
+ {a:2,b:2,k:'self',t:'Buscar factura y fijar el monto',
+  what:['La central lee la factura: Bs 300, se guarda como 30000 centavos para no tener errores de redondeo.','Si ya hay un QR pendiente y vigente para esa factura, lo devuelve tal cual y salta al paso 6.','Si no, crea el registro qr_payments en estado pending con su uuid antes de llamar a Enlace, para que quede rastro aunque Enlace falle.'],
+  data:'qr_payments (nuevo)\n{ "uuid": "9b1e…c2", "invoice_id": 41,\n  "amount": 30000, "currency": "BOB",\n  "status": "pending" }',
+  check:['Un solo QR vigente por factura.','El monto sale de la factura, nunca del pedido.'],
+  fail:['Factura anulada o vencida hace mucho: 409 con mensaje para el usuario.']},
+ {a:2,b:3,k:'',t:'Crear el QR en Red Enlace',
+  what:['La central se autentica en Enlace con las credenciales del .env (el token de Enlace se guarda en caché hasta que vence).','Manda monto, moneda, una glosa legible y nuestro uuid como referencia para cruzar el aviso después.'],
+  data:'Ejemplo (campos reales según la doc):\n{ "amount": "300.00", "currency": "BOB",\n  "description": "Cliente ACME mensualidad 2026-12",\n  "reference": "9b1e…c2",\n  "expires_in_minutes": 30 }',
+  check:['Timeout de 10 segundos.','Reintenta 2 veces solo si es error de red, nunca si Enlace respondió.','Se registra en payment_events sin credenciales.'],
+  fail:['Enlace caído: qr_payments queda failed y el sistema cliente recibe 502 "Intentá de nuevo en un momento".']},
+ {a:3,b:2,k:'ret',t:'Enlace devuelve el QR',
+  what:['Enlace responde con el QR (imagen base64 o texto para dibujarlo) y su id de transacción.','La central guarda el id de Enlace (único en la base), el QR y la hora de vencimiento.'],
+  data:'Ejemplo:\n{ "transaction_id": "ENL-55120931",\n  "qr": "iVBORw0KGgoAAAANSUhEUgAA…",\n  "expires_at": "2026-12-02T15:30:00-04:00" }',
+  check:['Si el QR viene como texto, la central lo dibuja con bacon/bacon-qr-code (ya instalado).'],
+  fail:['Respuesta incompleta o rara: failed y alerta en el panel admin.']},
+ {a:2,b:1,k:'ret',t:'La central responde al sistema cliente',
+  what:['El sistema cliente recibe todo lo que necesita para mostrar el pago. No recibe datos internos de Enlace.'],
+  data:'201 Created\n{ "payment_id": "9b1e…c2", "status": "pending",\n  "amount": "300.00", "currency": "BOB",\n  "qr_image": "data:image/png;base64,iVBOR…",\n  "expires_at": "2026-12-02T15:30:00-04:00" }',
+  check:['Formato de respuesta fijo y versionado (/v1) para que no se rompa el sistema cliente en el futuro.'],
+  fail:[]},
+ {a:1,b:0,k:'ret',t:'El sistema cliente muestra el QR',
+  what:['Modal con el QR grande, el monto, la cuenta regresiva y un botón para descargar la imagen.','Desde ahora el sistema cliente consulta GET /payments/9b1e…c2 cada 4 segundos.'],
+  data:'GET /api/v1/billing/payments/9b1e…c2\n→ { "status": "pending" }   (sigue esperando)\n→ { "status": "paid", "paid_until": "2027-01-31" }',
+  check:['La consulta se detiene al cerrar el modal o cuando el estado ya no es pending.'],
+  fail:['Si vence: "El QR venció" y botón "Generar nuevo QR", que vuelve al paso 2.']},
+ {a:0,b:4,k:'pay',t:'Escanear y pagar',
+  what:['La persona abre la app de su banco (cualquier banco, el QR es interoperable), escanea y ve el monto y el destinatario Solución Digital.','Confirma el pago en su app.'],
+  data:'(no pasa por nuestros sistemas)',
+  check:['El monto ya viene fijado en el QR: la persona no puede cambiarlo.'],
+  fail:['Sin saldo o cancela: el QR sigue pendiente hasta vencer.']},
+ {a:4,b:3,k:'pay',t:'El banco transfiere',
+  what:['El banco de quien paga mueve el dinero por la red y Enlace registra el pago contra esa transacción.'],
+  data:'(entre bancos y Enlace)',
+  check:[],
+  fail:['Si el banco tarda, el pago puede llegar unos minutos después: la tarea de conciliación lo recoge igual.']},
+ {a:3,b:2,k:'pay',t:'Enlace avisa: pagado',
+  what:['Enlace llama a nuestro webhook. La central guarda el aviso crudo en payment_events, responde 200 enseguida y deja el trabajo pesado a un job en la cola.'],
+  data:'POST /webhooks/enlace\nEjemplo:\n{ "transaction_id": "ENL-55120931",\n  "status": "PAID", "amount": "300.00",\n  "reference": "9b1e…c2" }',
+  check:['Firma, secreto o IP de Enlace, según lo que diga su doc.','Sin CSRF (es servidor a servidor) y con límite de requests.'],
+  fail:['Aviso falso o sin firma: 401, se registra y no se hace nada más.']},
+ {a:2,b:3,k:'',t:'Verificar con Enlace',
+  what:['El job ConfirmQrPayment no confía en el aviso: le pregunta a Enlace el estado de esa transacción.','Compara estado pagado, monto 300.00 y moneda BOB contra lo que esperábamos.'],
+  data:'Ejemplo:\nGET <api enlace>/transactions/ENL-55120931\n→ { "status": "PAID", "amount": "300.00",\n     "paid_at": "2026-12-02T15:12:44-04:00" }',
+  check:['Monto y moneda deben coincidir exacto.'],
+  fail:['No coincide: el pago queda en review, alerta al admin y no se extiende la suscripción.']},
+ {a:2,b:2,k:'payself',t:'Marcar pagado y extender',
+  what:['Dentro de una transacción de base de datos y con el registro bloqueado: qr_payments pasa a paid, la factura a pagada y la suscripción suma un mes (pagado hasta 31/01/2027).','Se dispara el evento PaymentConfirmed.'],
+  data:'DB::transaction(function () {\n  $p = QrPayment::lockForUpdate()->find($id);\n  if ($p->status === "paid") return; // ya hecho\n  $p->markPaid(); $p->invoice->markPaid();\n  $p->invoice->subscription->extendOneMonth();\n});',
+  check:['Idempotente: si el aviso llega dos veces, la segunda no hace nada.'],
+  fail:['Si algo falla dentro, se revierte todo y el job se reintenta.']},
+ {a:2,b:1,k:'pay',t:'Avisar al sistema cliente',
+  what:['Un job manda el aviso a la URL que el sistema cliente registró, firmado con el secreto de ese cliente.','Si el sistema cliente no responde, reintenta: 1 min, 5 min, 30 min, 2 h.'],
+  data:'POST https://sistema-cliente…/webhooks/solucion-digital\nX-Signature: sha256=<HMAC del cuerpo>\nX-Timestamp: 1796052764\n{ "event": "payment.confirmed",\n  "payment_id": "9b1e…c2",\n  "invoice": "inv_8F2K",\n  "paid_until": "2027-01-31" }',
+  check:['Cada envío y su respuesta quedan registrados para soporte.'],
+  fail:['Sistema cliente caído: los reintentos cubren; además el sistema cliente se pone al día con GET /subscription.']},
+ {a:1,b:0,k:'pay',t:'"Pago confirmado"',
+  what:['El sistema cliente verifica la firma y que el timestamp tenga menos de 5 minutos, actualiza su caché y quita el aviso o desbloquea.','El modal (por la consulta del paso 7) muestra "Pago confirmado. Pagado hasta el 31/01/2027".'],
+  data:'(en el sistema cliente)\nhash_equals($firmaEsperada, $firmaRecibida)',
+  check:['Sin firma válida, el sistema cliente ignora el aviso.'],
+  fail:[]}
+];
+
+/* sequence diagram */
+const s = document.getElementById('seq');
+const W = 1000, top = 56, row = 40, H = top + steps.length * row + 24;
+s.setAttribute('viewBox', `0 0 ${W} ${H}`);
+const x = i => 120 + i * 195;
+let out = `<defs><marker id="sa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker><marker id="sg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--pay)"/></marker></defs>`;
+groups.forEach(([g,,,from,to], i) => {
+  if (i % 2) out += `<rect class="grp" x="0" y="${top + from*row}" width="${W}" height="${(to-from+1)*row}"/>`;
+  out += `<text x="10" y="${top + from*row + 18}" class="t">${g}</text>`;
+});
+L.forEach((l, i) => {
+  out += `<rect class="${i===2?'inner':'box'}" x="${x(i)-84}" y="8" width="168" height="32" rx="6"/><text x="${x(i)}" y="29" class="t" text-anchor="middle">${esc(l)}</text>`;
+  out += `<line class="life" x1="${x(i)}" y1="40" x2="${x(i)}" y2="${H-8}"/>`;
+});
+steps.forEach((st, n) => {
+  const y = top + n*row + 22, pay = st.k.startsWith('pay');
+  const cls = pay ? 'py' : 'ln', mk = pay ? 'sg' : 'sa', tc = pay ? 'pyt' : '';
+  out += `<a href="#paso-${n+1}" aria-label="Paso ${n+1}: ${esc(st.t)}"><rect class="hit" x="0" y="${top+n*row}" width="${W}" height="${row}"/>`;
+  out += `<text x="32" y="${y+4}" class="s">${n+1}</text>`;
+  if (st.a === st.b) {
+    const x0 = x(st.a);
+    out += `<path class="${cls}" d="M${x0} ${y-8}h34v16h-32" marker-end="url(#${mk})"/><text x="${x0+44}" y="${y+4}" class="${tc}">${esc(st.t)}</text>`;
+  } else {
+    const x1 = x(st.a), x2 = x(st.b), dir = x2 > x1 ? 1 : -1;
+    out += `<line class="${cls}${st.k==='ret'?' dash':''}" x1="${x1}" y1="${y}" x2="${x2-dir*3}" y2="${y}" marker-end="url(#${mk})"/>`;
+    out += `<text x="${(x1+x2)/2}" y="${y-7}" text-anchor="middle" class="${tc}">${esc(st.t)}</text>`;
+  }
+  out += `</a>`;
+});
+s.innerHTML = out;
+
+/* internal flowchart */
+{
+const f = document.getElementById('flow');
+const CX = {L:225, LS:440, R:715, RS:935}, Y0 = 92, RH = 96;
+const SZ = {start:[270,48], end:[270,48], proc:[270,58], dec:[230,78], side:[112,58], tick:[112,48]};
+const N = [
+  {id:'l0',c:'L',r:0,t:'start',mod:'Sistema cliente',tx:['El sistema cliente pide el QR'],p:2},
+  {id:'l1',c:'L',r:1,t:'dec',mod:'API',tx:['¿Token válido y','la factura es suya?'],p:2},
+  {id:'l1n',c:'LS',r:1,t:'side',tx:['401 / 404','fin'],bad:1},
+  {id:'l2',c:'L',r:2,t:'proc',mod:'Facturas',tx:['Lee la factura y fija el monto'],p:3},
+  {id:'l3',c:'L',r:3,t:'dec',mod:'Servicio QR',tx:['¿Ya hay un QR','vigente?'],p:3},
+  {id:'l4',c:'L',r:4,t:'proc',mod:'Servicio QR',tx:['Crea el pago pending','y pide el QR a Enlace'],p:4},
+  {id:'l5',c:'L',r:5,t:'dec',mod:'Servicio QR',tx:['¿Enlace','respondió bien?'],p:5},
+  {id:'l5n',c:'LS',r:5,t:'side',tx:['failed, 502','reintentar'],bad:1},
+  {id:'l6',c:'L',r:6,t:'proc',mod:'Servicio QR',tx:['Guarda QR, id de Enlace','y vencimiento'],p:5},
+  {id:'l7',c:'L',r:7,t:'end',mod:'API',tx:['Devuelve el QR al sistema cliente'],p:6,ok:1},
+  {id:'r0',c:'R',r:0,t:'start',mod:'Red Enlace',tx:['Enlace avisa al webhook'],p:10},
+  {id:'r1',c:'R',r:1,t:'dec',mod:'Webhook',tx:['¿Firma o IP de','Enlace válida?'],p:10},
+  {id:'r1n',c:'RS',r:1,t:'side',tx:['401, se','registra, fin'],bad:1},
+  {id:'r2',c:'R',r:2,t:'proc',mod:'Webhook',tx:['Guarda el aviso y','encola el job'],p:10},
+  {id:'r3',c:'R',r:3,t:'proc',mod:'Servicio QR',tx:['Consulta el estado a Enlace'],p:11},
+  {id:'rt',c:'RS',r:3,t:'tick',mod:'',tx:['Tarea cada 5 min','(aviso perdido)']},
+  {id:'r4',c:'R',r:4,t:'dec',mod:'Servicio QR',tx:['¿Pagado y el','monto coincide?'],p:11},
+  {id:'r4n',c:'RS',r:4,t:'side',tx:['review +','alerta admin'],bad:1},
+  {id:'r5',c:'R',r:5,t:'dec',mod:'Servicio QR',tx:['¿Ya estaba','pagado?'],p:12},
+  {id:'r5y',c:'RS',r:5,t:'side',tx:['no hace nada','fin'],bad:0},
+  {id:'r6',c:'R',r:6,t:'proc',mod:'Facturas',tx:['Factura pagada,','suscripción +1 mes'],p:12},
+  {id:'r7',c:'R',r:7,t:'proc',mod:'Avisos',tx:['Envía payment.confirmed','firmado al sistema cliente'],p:13},
+  {id:'r8',c:'R',r:8,t:'end',mod:'Sistema cliente',tx:['Sistema cliente: "Pago confirmado"'],p:14,ok:1}
+];
+const by = {}; N.forEach(n => by[n.id] = n);
+const P = n => ({x:CX[n.c], y:Y0 + n.r*RH, w:SZ[n.t][0], h:SZ[n.t][1]});
+const H = Y0 + 8*RH + 50;
+f.setAttribute('viewBox', `0 0 1000 ${H}`);
+let o = `<defs><marker id="fa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker><marker id="fb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--bad)"/></marker></defs>`;
+o += `<text x="90" y="26" class="col">1. Pedir el QR</text><text x="90" y="44" class="s">pasos 2 a 6</text>`;
+o += `<text x="580" y="26" class="col">2. Confirmar el pago</text><text x="580" y="44" class="s">pasos 10 a 14</text>`;
+o += `<line class="life" x1="512" y1="20" x2="512" y2="${H-10}"/>`;
+const E = [
+  ['l0','l1'],['l1','l2','sí'],['l1','l1n','no','bad'],['l2','l3'],['l3','l4','no'],['l4','l5'],['l5','l6','sí'],['l5','l5n','no','bad'],['l6','l7'],
+  ['r0','r1'],['r1','r2','sí'],['r1','r1n','no','bad'],['r2','r3'],['rt','r3'],['r3','r4'],['r4','r5','sí'],['r4','r4n','no','bad'],['r5','r6','no'],['r5','r5y','sí'],['r6','r7'],['r7','r8']
+];
+E.forEach(([a,b,lab,k]) => {
+  const A = P(by[a]), B = P(by[b]), cls = k==='bad'?'badl':'ln', mk = k==='bad'?'fb':'fa';
+  if (A.y === B.y) {
+    const dir = B.x > A.x ? 1 : -1, x1 = A.x + dir*A.w/2, x2 = B.x - dir*B.w/2;
+    o += `<line class="${cls}" x1="${x1}" y1="${A.y}" x2="${x2 - dir*2}" y2="${B.y}" marker-end="url(#${mk})"/>`;
+    if (lab) o += `<text x="${(x1+x2)/2}" y="${A.y-8}" text-anchor="middle" class="${k==='bad'?'badt':'s'}">${esc(lab)}</text>`;
+  } else {
+    const y1 = A.y + A.h/2, y2 = B.y - B.h/2;
+    o += `<line class="${cls}" x1="${A.x}" y1="${y1}" x2="${B.x}" y2="${y2-2}" marker-end="url(#${mk})"/>`;
+    if (lab) o += `<text x="${A.x+8}" y="${y1+14}" class="s">${esc(lab)}</text>`;
+  }
+});
+/* bypass: QR vigente -> devolver */
+{
+  const A = P(by.l3), B = P(by.l7), xl = 50;
+  o += `<polyline class="ln" points="${A.x - A.w/2},${A.y} ${xl},${A.y} ${xl},${B.y} ${B.x - B.w/2 - 2},${B.y}" marker-end="url(#fa)"/>`;
+  o += `<text x="${A.x - A.w/2 - 8}" y="${A.y-8}" text-anchor="end" class="s">sí</text>`;
+  o += `<text x="${xl+6}" y="${(A.y+B.y)/2}" class="s" transform="rotate(-90 ${xl+6} ${(A.y+B.y)/2})" text-anchor="middle" dy="-10">devuelve el mismo QR</text>`;
+}
+N.forEach(n => {
+  const {x,y,w,h} = P(n);
+  let shape, cls = n.t==='dec' ? 'dec' : n.t==='side' ? (n.bad ? 'bad' : 'nd') : n.ok ? 'ok' : 'nd';
+  if (n.t === 'dec') shape = `<polygon class="${cls}" points="${x},${y-h/2} ${x+w/2},${y} ${x},${y+h/2} ${x-w/2},${y}"/>`;
+  else shape = `<rect class="${cls}" x="${x-w/2}" y="${y-h/2}" width="${w}" height="${h}" rx="${n.t==='start'||n.t==='end'?h/2:8}"/>`;
+  const lines = n.tx.length, ty = y - (lines-1)*8 + 5;
+  let txt = n.tx.map((t,i) => `<text x="${x}" y="${ty + i*16}" text-anchor="middle" class="${n.t==='side'&&n.bad?'badt':n.t==='tick'?'s':''}" style="${n.t==='side'||n.t==='tick'?'font-size:12px':''}">${esc(t)}</text>`).join('');
+  if (n.mod) txt = `<text x="${n.t==='dec'?x - 12:x - w/2 + 2}" y="${y - h/2 - 6}" class="mod" text-anchor="${n.t==='dec'?'end':'start'}">${esc(n.mod)}</text>` + txt;
+  if (n.p) txt += `<text x="${n.t==='dec'?x + 12:x + w/2 - 2}" y="${y - h/2 - 6}" class="mod" text-anchor="${n.t==='dec'?'start':'end'}">paso ${n.p}</text>`;
+  const g = shape + txt;
+  o += n.p ? `<a href="#paso-${n.p}" aria-label="Paso ${n.p}: ${esc(n.tx.join(' '))}">${g}</a>` : g;
+});
+f.innerHTML = o;
+}
+
+/* step runbook */
+const li = arr => arr.map(i => `<li>${esc(i)}</li>`).join('');
+let html = '';
+groups.forEach(([g, name, sub, from, to]) => {
+  html += `<div class="phase"><h2 style="margin:0">${g}. ${esc(name)}</h2><span>${esc(sub)}</span></div>`;
+  for (let n = from; n <= to; n++) {
+    const st = steps[n];
+    html += `<article class="step${st.k.startsWith('pay')?' pay':''}" id="paso-${n+1}">
+      <div class="num">${n+1}</div>
+      <div>
+        <h3>${esc(st.t)}</h3>
+        <div class="who"><span class="chip">${esc(L[st.a])}</span>${st.a===st.b?'<span>dentro de sí misma</span>':`<span aria-hidden="true">→</span><span class="chip">${esc(L[st.b])}</span>`}</div>
+        <div class="cols">
+          <div><h4>Qué pasa</h4>${st.what.map(p=>`<p>${esc(p)}</p>`).join('')}</div>
+          <div><h4>Datos</h4><pre><code>${esc(st.data)}</code></pre></div>
+          <div>${st.check.length?`<h4>Se valida</h4><ul>${li(st.check)}</ul>`:''}${st.fail.length?`<h4 style="margin-top:12px">Si falla</h4><ul class="fail">${li(st.fail)}</ul>`:''}</div>
+        </div>
+      </div>
+    </article>`;
+  }
+});
+document.getElementById('steps').innerHTML = html;
+
+const cases = [
+  ['El QR venció y nadie pagó','La tarea programada lo marca expired. El sistema cliente muestra "El QR venció" y el usuario genera uno nuevo (vuelve al paso 2). La factura sigue pendiente.'],
+  ['El aviso de Enlace nunca llegó','Cada 5 minutos la tarea de conciliación pregunta a Enlace por los pagos pending. Si alguno está pagado, sigue desde el paso 11 como si hubiera llegado el aviso.'],
+  ['El aviso llegó dos veces','El paso 12 bloquea el registro y ve que ya está paid: no hace nada. La suscripción nunca se extiende dos meses por un pago.'],
+  ['Pagaron un QR que ya había vencido','Si Enlace cobró, el dinero entró: se acepta, se marca la factura pagada y queda una nota para revisión en el panel admin.'],
+  ['El sistema cliente estaba caído cuando avisamos','El aviso se reintenta hasta 2 horas. Además, el sistema cliente pide GET /subscription al iniciar y cada hora, así se pone al día solo.'],
+  ['Empieza un mes nuevo','El día 1, una tarea crea la factura del mes para cada suscripción activa. El sistema cliente la ve en GET /subscription y muestra el aviso de pago.'],
+  ['El cliente no paga','Pasados los días de gracia (a definir), la suscripción pasa a suspendida. El sistema cliente lee ese estado y aplica el bloqueo que decidas.'],
+  ['Se filtró el token del sistema cliente','Se revoca desde el panel admin y se genera otro. Con el token solo se pueden pedir QR de sus propias facturas: no se puede cambiar montos ni ver a otros clientes.']
+];
+document.getElementById('cases').innerHTML = cases.map(([t,p]) => `<div class="card"><span class="k">${esc(t)}</span><p>${esc(p)}</p></div>`).join('');
+
+const eps = [
+  ['GET','/api/v1/billing/subscription','Sistema cliente','Estado del plan: pagado hasta, facturas pendientes, días de gracia.'],
+  ['POST','/api/v1/billing/invoices/{invoice}/qr','Sistema cliente','Devuelve el QR de esa factura; si ya hay uno vigente, el mismo (pasos 2 a 6).'],
+  ['GET','/api/v1/billing/payments/{uuid}','Sistema cliente','Estado del pago: pending, paid, expired (paso 7).'],
+  ['POST','/webhooks/enlace','Red Enlace','Aviso de pago (paso 10).'],
+  ['POST','{callback_url del cliente}','Central','Aviso payment.confirmed firmado (paso 13).']
+];
+document.getElementById('eps').innerHTML = eps.map(([m,r,w,p]) =>
+  `<tr><td data-l="Método" class="m">${esc(m)}</td><td data-l="Ruta"><code>${esc(r)}</code></td><td data-l="Quién llama">${esc(w)}</td><td data-l="Para qué">${esc(p)}</td></tr>`).join('');
+
+const tbls = [
+  ['clients',['un registro por sistema cliente','contacto y callback_url','secreto para firmar avisos','token API (Sanctum)']],
+  ['subscriptions',['cliente y plan','monto mensual en centavos (BOB)','día de cobro y pagado hasta','activa, en gracia o suspendida']],
+  ['invoices',['suscripción y periodo (2026-12)','monto y vencimiento','pendiente, pagada o anulada']],
+  ['qr_payments',['factura, uuid y monto','id de Enlace (único)','QR y vencimiento','pending, paid, expired, failed, review']],
+  ['payment_events',['cada aviso y consulta, tal cual llegó','auditoría y soporte']]
+];
+document.getElementById('tbls').innerHTML = tbls.map(([n,items]) =>
+  `<div class="card"><h3><code>${esc(n)}</code></h3><ul>${li(items)}</ul></div>`).join('');
+
+const rules = [
+  'El monto sale de la factura en la central. El sistema cliente solo dice qué factura quiere pagar.',
+  'Cada sistema cliente tiene su propio token y solo ve sus facturas.',
+  'Un pago se marca como pagado una sola vez: transacción con bloqueo y el id de Enlace único en la base.',
+  'El aviso de Enlace no basta: siempre se consulta el estado antes de extender la suscripción.',
+  'El aviso al sistema cliente va firmado (HMAC) y se reintenta con la cola.',
+  'Una tarea programada concilia pendientes y vence QR viejos.'
+];
+document.getElementById('rules').innerHTML = li(rules);
+
+const phases = [
+  ['Clientes y facturas',['tablas clients, subscriptions, invoices','panel admin: alta del sistema cliente y su plan','tarea del día 1 que crea las facturas'],'Se prueba: crear el sistema cliente y ver su factura de diciembre.'],
+  ['Conexión con Red Enlace',['config y variables en .env','EnlaceQrClient: crear QR y consultar estado','tests con respuestas simuladas','página /admin/payments/test (solo super-admin)'],'Se prueba: generar un QR real en sandbox y pagarlo.'],
+  ['API para los sistemas',['Sanctum: un token por cliente','los 3 endpoints con permisos y límites','tests: un cliente no ve facturas de otro'],'Se prueba: pedir el QR con Postman usando el token del sistema cliente.'],
+  ['Confirmación del pago',['webhook /webhooks/enlace','job ConfirmQrPayment (pasos 11 y 12)','conciliación cada 5 minutos','tests de aviso doble y aviso perdido'],'Se prueba: pagar en sandbox y ver la suscripción extendida.'],
+  ['Avisos a los sistemas',['aviso firmado payment.confirmed','reintentos con la cola','registro de cada envío'],'Se prueba: un receptor de prueba recibe y valida la firma.'],
+  ['Integrar un sistema cliente',['cliente de la API en el sistema cliente','aviso de pago pendiente + modal con QR','receptor del aviso con verificación de firma','piloto real con un pago chico'],'Se prueba: Un sistema cliente paga su mes de punta a punta.']
+];
+document.getElementById('phases').innerHTML = phases.map(([t,items,p]) =>
+  `<div class="card"><h3>${esc(t)}</h3><ul>${li(items)}</ul><p>${esc(p)}</p></div>`).join('');
+
+const qs = [
+  ['¿En qué están hechos los sistemas cliente?','Si son Laravel, armo un paquete pequeño que se instala en cada uno (cliente de la API + verificación del aviso).'],
+  ['¿Qué pasa si no pagan?','Días de gracia, aviso en pantalla, bloqueo parcial o total. Lo decide la central y el sistema cliente lo obedece.'],
+  ['¿Monto fijo por cliente o por plan?','Define si el precio vive en la suscripción o en una tabla de planes.'],
+  ['La documentación de Red Enlace','Para saber si tienen webhook, cómo se autentica, si exigen IP autorizada y cuánto dura un QR.']
+];
+document.getElementById('qs').innerHTML = qs.map(([q,a]) => `<div class="q"><h3>${esc(q)}</h3><p>${esc(a)}</p></div>`).join('');
+}
+</script>
+</body>
+</html>
