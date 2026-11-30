@@ -57,6 +57,13 @@ svg .life{stroke:var(--line);stroke-width:1.5}
 svg .hit{fill:transparent}
 svg a:hover .hit,svg a:focus .hit{fill:var(--panel)}
 svg .grp{fill:var(--panel);opacity:.6}
+.stt{display:inline-block;border-radius:99px;padding:2px 10px;font-size:12.5px;font-weight:600;white-space:nowrap;margin-left:8px;vertical-align:middle}
+.stt.done{background:var(--mint);color:var(--ink)}
+.stt.part{background:light-dark(#fff1c2,#4a3b0b);color:var(--ink)}
+.stt.todo{background:var(--panel);color:var(--soft);border:1px solid var(--line)}
+.stt.ext{background:transparent;color:var(--soft);border:1px dashed var(--line)}
+.src{font-size:14px;color:var(--soft)}
+.src a{color:var(--pay);font-weight:600}
 svg .nd{fill:var(--bg);stroke:currentColor;stroke-width:1.5}
 svg .dec{fill:var(--mint);stroke:currentColor;stroke-width:1.5}
 svg .ok{fill:var(--bg);stroke:var(--pay);stroke-width:2.5}
@@ -117,13 +124,14 @@ td{border-bottom:1px solid var(--line);padding:9px 8px;vertical-align:top}
     <ul class="facts">
       <li><b>Credenciales de Enlace:</b> solo en la central. Ningún sistema cliente las conoce.</li>
       <li><b>El monto:</b> lo fija la central según el plan del cliente. El sistema cliente nunca lo manda.</li>
-      <li><b>El pago:</b> se confirma dos veces (aviso de Enlace + consulta de estado) antes de extender la suscripción.</li>
+      <li><b>El pago:</b> se confirma con el aviso de Enlace (webhook), validando secreto, referencia, monto y moneda. Por pedido de ATC no se consulta el estado mientras se espera: solo si el aviso no llega.</li>
+      <li><b>API de Red Enlace:</b> datos tomados de la <a href="https://openhub.redenlace.com.bo/es/products/apis-de-cobro-mediante-qr/cobro-por-qr-simple">documentación oficial</a> y su <a href="https://openhub.redenlace.com.bo/es/products/apis-de-cobro-mediante-qr/cobro-por-qr-simple/swagger">Swagger</a>. Ya implementado y probado en sandbox: conector, webhook, confirmación y panel <code>/admin/cobros-qr</code>.</li>
     </ul>
   </div>
 </header>
 
 <nav class="scroll" aria-label="Secciones">
-  <a href="#mapa">Mapa</a><a href="#flujo">Flujo interno</a><a href="#secuencia">Secuencia</a><a href="#pasos">Paso a paso</a><a href="#casos">Casos especiales</a><a href="#endpoints">Endpoints</a><a href="#datos">Tablas y reglas</a><a href="#fases">Fases</a><a href="#preguntas">Preguntas</a>
+  <a href="#mapa">Mapa</a><a href="#flujo">Flujo interno</a><a href="#secuencia">Secuencia</a><a href="#pasos">Paso a paso</a><a href="#casos">Casos especiales</a><a href="#enlace">API Red Enlace</a><a href="#endpoints">Endpoints</a><a href="#datos">Tablas y reglas</a><a href="#fases">Fases</a><a href="#preguntas">Preguntas</a>
 </nav>
 
 <section class="band" id="mapa">
@@ -209,13 +217,25 @@ td{border-bottom:1px solid var(--line);padding:9px 8px;vertical-align:top}
 
 <section class="band tight" id="pasos">
   <div class="wrap" id="steps"></div>
-  <div class="wrap"><p class="note" style="margin-top:14px">Los JSON son ejemplos con datos inventados. Los campos que manda y recibe Red Enlace se ajustan cuando lea su documentación.</p></div>
+  <div class="wrap"><p class="note" style="margin-top:14px">Los datos de Red Enlace (pasos 4, 5, 10 y 11) son los de su <a href="https://openhub.redenlace.com.bo/es/products/apis-de-cobro-mediante-qr/cobro-por-qr-simple">documentación oficial</a>. Los del sistema cliente (pasos 1, 2, 6, 7, 13 y 14) son nuestra propuesta de API. Cada paso dice si ya está implementado.</p></div>
 </section>
 
 <section class="band tight" id="casos">
   <div class="wrap">
     <h2>Cuando algo no sale como en el camino feliz</h2>
     <div class="cases" id="cases"></div>
+  </div>
+</section>
+
+<section class="band tight" id="enlace">
+  <div class="wrap">
+    <h2>API de Red Enlace: lo que dice la documentación oficial</h2>
+    <p class="src">Fuente: <a href="https://openhub.redenlace.com.bo/es/products/apis-de-cobro-mediante-qr/cobro-por-qr-simple">Cobro por QR SIMPLE</a> y su <a href="https://openhub.redenlace.com.bo/es/products/apis-de-cobro-mediante-qr/cobro-por-qr-simple/swagger">Swagger</a> (ATC.API.QR.SIMPLE.V2, OAS 2.0). URL base: sandbox <code>https://atcgwapitest.redenlace.com.bo/sandbox/</code>, producción <code>https://api.redenlace.com.bo/</code>. ATC entrega las llaves de producción solo después de aprobar el sandbox y completar su checklist.</p>
+    <table class="stack">
+      <thead><tr><th>Método</th><th>Ruta</th><th>Autenticación</th><th>Devuelve</th><th>En el código</th></tr></thead>
+      <tbody id="enl"></tbody>
+    </table>
+    <p class="note" style="margin-top:10px">Estados: PENDIENTE, PAGADO, CANCELADO, EXPIRADO, ERROR. Errores: <code>{ success: false, message, errors: [{ field, message, code }] }</code>, por ejemplo TRANSACCION_NO_ENCONTRADA o ESTADO_INVALIDO. Probado en sandbox: el token va en el header <code>access_token</code>; el login lleva <code>grant_type</code> solo en la URL; el sandbox es compartido (referencias cortas dan <code>REFERENCIA_YA_EXISTE</code>) y tiene cuota de 100 llamadas. <b>Indicación de ATC:</b> generar → pagar → esperar el aviso del webhook (URL https pública); <code>verify</code> solo si el aviso no llega.</p>
   </div>
 </section>
 
@@ -270,72 +290,72 @@ const groups = [
 ];
 
 const steps = [
- {a:0,b:1,k:'',t:'Pagar mensualidad',
+ {a:0,b:1,k:'',t:'Pagar mensualidad',st:'todo:Pendiente, fase 6',
   what:['En el sistema cliente aparece el aviso "Tu mensualidad de diciembre está pendiente: Bs 300". Ese dato vino antes de GET /subscription.','El usuario toca "Pagar con QR". El sistema cliente no calcula montos: solo sabe el id de la factura pendiente.'],
   data:'Factura pendiente que el sistema cliente ya conoce:\n{ "invoice": "inv_8F2K", "period": "2026-12",\n  "amount": "300.00", "due": "2026-12-05" }',
   check:['El botón solo aparece si hay una factura pendiente.','Doble clic: el botón se desactiva mientras espera.'],
   fail:['Si el sistema cliente no tiene el dato en caché, lo pide a GET /subscription antes de mostrar el botón.']},
- {a:1,b:2,k:'',t:'Pedir el QR a la central',
+ {a:1,b:2,k:'',t:'Pedir el QR a la central',st:'todo:Pendiente, fase 3',
   what:['El servidor del sistema cliente (no el navegador) llama a la central con su token.','El token vive en el .env del sistema cliente, nunca en el JavaScript del navegador.'],
   data:'POST /api/v1/billing/invoices/inv_8F2K/qr\nAuthorization: Bearer <token del sistema cliente>\nAccept: application/json\n\n(sin cuerpo: el monto no se manda)',
   check:['Token válido, no revocado, con permiso billing:pay (Sanctum).','La factura es de este cliente; si no, 404 (no se revela que existe).','Límite: 10 pedidos por minuto por token.'],
   fail:['401 token malo o revocado.','404 factura de otro cliente o inexistente.','409 la factura ya está pagada.','429 demasiados pedidos.']},
- {a:2,b:2,k:'self',t:'Buscar factura y fijar el monto',
-  what:['La central lee la factura: Bs 300, se guarda como 30000 centavos para no tener errores de redondeo.','Si ya hay un QR pendiente y vigente para esa factura, lo devuelve tal cual y salta al paso 6.','Si no, crea el registro qr_payments en estado pending con su uuid antes de llamar a Enlace, para que quede rastro aunque Enlace falle.'],
-  data:'qr_payments (nuevo)\n{ "uuid": "9b1e…c2", "invoice_id": 41,\n  "amount": 30000, "currency": "BOB",\n  "status": "pending" }',
+ {a:2,b:2,k:'self',t:'Buscar factura y fijar el monto',st:'part:Parcial: pago listo, factura en fase 1',
+  what:['La central lee la factura: Bs 300, se guarda como 30000 centavos para no tener errores de redondeo.','Si ya hay un QR pendiente y vigente para esa factura, lo devuelve tal cual y salta al paso 6.','Si no, crea el registro qr_payments en estado pending antes de llamar a Enlace (queda rastro aunque Enlace falle) y un secreto aleatorio para el webhook de este pago, del que se guarda solo el hash.'],
+  data:'qr_payments (nuevo)\n{ "uuid": "9b1e…c2", "payable": "invoice #41",\n  "amount": 30000, "currency": "BOB",\n  "origin_reference": "41",\n  "status": "pending",\n  "webhook_secret_hash": "sha256(…)" }',
   check:['Un solo QR vigente por factura.','El monto sale de la factura, nunca del pedido.'],
   fail:['Factura anulada o vencida hace mucho: 409 con mensaje para el usuario.']},
- {a:2,b:3,k:'',t:'Crear el QR en Red Enlace',
-  what:['La central se autentica en Enlace con las credenciales del .env (el token de Enlace se guarda en caché hasta que vence).','Manda monto, moneda, una glosa legible y nuestro uuid como referencia para cruzar el aviso después.'],
-  data:'Ejemplo (campos reales según la doc):\n{ "amount": "300.00", "currency": "BOB",\n  "description": "Cliente ACME mensualidad 2026-12",\n  "reference": "9b1e…c2",\n  "expires_in_minutes": 30 }',
-  check:['Timeout de 10 segundos.','Reintenta 2 veces solo si es error de red, nunca si Enlace respondió.','Se registra en payment_events sin credenciales.'],
+ {a:2,b:3,k:'',t:'Crear el QR en Red Enlace',st:'done:Implementado',
+  what:['Pide un token OAuth 2.0 con el token Basic del .env. Dura 3600 s y se guarda en caché.','Llama a generate con glosa, monto, nuestro numeroReferencia, la vigencia y la URL del webhook con el secreto de este pago (Enlace lo devuelve en el header cuando avisa).'],
+  data:'POST qr/simple/v2/generate\naccess_token: <token OAuth>\nclient_id: <de ATC>\n\n{ "glosa": "Mensualidad 2026-12",\n  "moneda": "BOB", "monto": 300.00,\n  "numeroReferencia": "41",\n  "vigencia": 900,\n  "idEstablecimiento": <de ATC>,\n  "nombreEstablecimiento": "Solucion Digital",\n  "webhook": {\n    "url": "https://<central>/webhooks/enlace",\n    "key": "X-Webhook-Token",\n    "value": "<secreto de este pago>" } }',
+  check:['Timeout de 15 segundos.','Sin reintento automático: reintentar podría crear dos QR.','Se registra en qr_payment_events, sin credenciales.'],
   fail:['Enlace caído: qr_payments queda failed y el sistema cliente recibe 502 "Intentá de nuevo en un momento".']},
- {a:3,b:2,k:'ret',t:'Enlace devuelve el QR',
-  what:['Enlace responde con el QR (imagen base64 o texto para dibujarlo) y su id de transacción.','La central guarda el id de Enlace (único en la base), el QR y la hora de vencimiento.'],
-  data:'Ejemplo:\n{ "transaction_id": "ENL-55120931",\n  "qr": "iVBORw0KGgoAAAANSUhEUgAA…",\n  "expires_at": "2026-12-02T15:30:00-04:00" }',
-  check:['Si el QR viene como texto, la central lo dibuja con bacon/bacon-qr-code (ya instalado).'],
+ {a:3,b:2,k:'ret',t:'Enlace devuelve el QR',st:'done:Implementado',
+  what:['Enlace responde con el QR como PNG en base64 y con su propio numeroReferencia, distinto del nuestro. Ese es el que se usa para consultar y anular.','La central guarda la referencia de ATC (única), la imagen y el vencimiento. fechaExpiracion viene sin zona horaria: se toma America/La_Paz.'],
+  data:'{ "success": true,\n  "message": "QR generado exitosamente",\n  "data": {\n    "numeroReferencia": "153980",\n    "estado": "PENDIENTE",\n    "fechaExpiracion": "2026-12-02T15:30:00.304",\n    "moneda": "BOB", "monto": 300.00,\n    "numeroReferenciaOriginante": "41",\n    "qr": "iVBORw0KGgoAAAANSUhEUgAA…" } }',
+  check:['success debe ser true; si no, se leen errors[] (field, message, code).'],
   fail:['Respuesta incompleta o rara: failed y alerta en el panel admin.']},
- {a:2,b:1,k:'ret',t:'La central responde al sistema cliente',
+ {a:2,b:1,k:'ret',t:'La central responde al sistema cliente',st:'todo:Pendiente, fase 3',
   what:['El sistema cliente recibe todo lo que necesita para mostrar el pago. No recibe datos internos de Enlace.'],
   data:'201 Created\n{ "payment_id": "9b1e…c2", "status": "pending",\n  "amount": "300.00", "currency": "BOB",\n  "qr_image": "data:image/png;base64,iVBOR…",\n  "expires_at": "2026-12-02T15:30:00-04:00" }',
   check:['Formato de respuesta fijo y versionado (/v1) para que no se rompa el sistema cliente en el futuro.'],
   fail:[]},
- {a:1,b:0,k:'ret',t:'El sistema cliente muestra el QR',
-  what:['Modal con el QR grande, el monto, la cuenta regresiva y un botón para descargar la imagen.','Desde ahora el sistema cliente consulta GET /payments/9b1e…c2 cada 4 segundos.'],
+ {a:1,b:0,k:'ret',t:'El sistema cliente muestra el QR',st:'part:Parcial: modal del panel listo',
+  what:['Modal con el QR grande, el monto, la cuenta regresiva y un botón para descargar la imagen.','Desde ahora el sistema cliente consulta GET /payments/9b1e…c2 cada 4 segundos. La central responde con su base: no llama a Enlace mientras se espera el pago (lo pide ATC).'],
   data:'GET /api/v1/billing/payments/9b1e…c2\n→ { "status": "pending" }   (sigue esperando)\n→ { "status": "paid", "paid_until": "2027-01-31" }',
   check:['La consulta se detiene al cerrar el modal o cuando el estado ya no es pending.'],
   fail:['Si vence: "El QR venció" y botón "Generar nuevo QR", que vuelve al paso 2.']},
- {a:0,b:4,k:'pay',t:'Escanear y pagar',
+ {a:0,b:4,k:'pay',t:'Escanear y pagar',st:'ext:Externo',
   what:['La persona abre la app de su banco (cualquier banco, el QR es interoperable), escanea y ve el monto y el destinatario Solución Digital.','Confirma el pago en su app.'],
   data:'(no pasa por nuestros sistemas)',
   check:['El monto ya viene fijado en el QR: la persona no puede cambiarlo.'],
   fail:['Sin saldo o cancela: el QR sigue pendiente hasta vencer.']},
- {a:4,b:3,k:'pay',t:'El banco transfiere',
+ {a:4,b:3,k:'pay',t:'El banco transfiere',st:'ext:Externo',
   what:['El banco de quien paga mueve el dinero por la red y Enlace registra el pago contra esa transacción.'],
   data:'(entre bancos y Enlace)',
   check:[],
-  fail:['Si el banco tarda, el pago puede llegar unos minutos después: la tarea de conciliación lo recoge igual.']},
- {a:3,b:2,k:'pay',t:'Enlace avisa: pagado',
-  what:['Enlace llama a nuestro webhook. La central guarda el aviso crudo en payment_events, responde 200 enseguida y deja el trabajo pesado a un job en la cola.'],
-  data:'POST /webhooks/enlace\nEjemplo:\n{ "transaction_id": "ENL-55120931",\n  "status": "PAID", "amount": "300.00",\n  "reference": "9b1e…c2" }',
-  check:['Firma, secreto o IP de Enlace, según lo que diga su doc.','Sin CSRF (es servidor a servidor) y con límite de requests.'],
-  fail:['Aviso falso o sin firma: 401, se registra y no se hace nada más.']},
- {a:2,b:3,k:'',t:'Verificar con Enlace',
-  what:['El job ConfirmQrPayment no confía en el aviso: le pregunta a Enlace el estado de esa transacción.','Compara estado pagado, monto 300.00 y moneda BOB contra lo que esperábamos.'],
-  data:'Ejemplo:\nGET <api enlace>/transactions/ENL-55120931\n→ { "status": "PAID", "amount": "300.00",\n     "paid_at": "2026-12-02T15:12:44-04:00" }',
-  check:['Monto y moneda deben coincidir exacto.'],
+  fail:['Si el banco tarda, el aviso llega unos minutos después. Si nunca llega, la conciliación consulta verify cuando el QR vence.']},
+ {a:3,b:2,k:'pay',t:'Enlace avisa: pagado',st:'done:Implementado',
+  what:['Enlace llama a la URL que le pasamos en el paso 4, con el header que elegimos. La central guarda el aviso en qr_payment_events, lo procesa (paso 11) y responde 200 (Enlace lo exige).','La URL tiene que ser https pública: ATC no acepta localhost. En local se usa un túnel (cloudflared).'],
+  data:'POST /webhooks/enlace\nX-Webhook-Token: <secreto de este pago>\n\n{ "codigoRespuesta": "SUCCESS",\n  "detalleRespuesta": "Transacción procesada correctamente",\n  "numeroReferencia": "153980",\n  "monto": 300.00, "moneda": "BOB",\n  "fechaHoraTransaccion": "2026-12-02T15:12:44",\n  "clienteOrigen": { "nombreCliente": "Juan Perez", … },\n  "bancoOrigen": { "nombreBanco": "Banco Unión", … } }',
+  check:['X-Webhook-Token debe ser el secreto de ESE pago (hash_equals). Enlace no documenta firma ni IPs fijas.','Se busca por numeroReferencia: según la doc es el de ATC, pero se aceptan los dos.','Ruta fuera del grupo web (sin sesión ni CSRF), throttle 120/min.'],
+  fail:['Secreto incorrecto o pago inexistente: 401, se registra como webhook_rejected y no se hace nada más.']},
+ {a:2,b:2,k:'self',t:'Validar el aviso',st:'done:Implementado',
+  what:['Si el aviso trae codigoRespuesta SUCCESS, se compara su monto y moneda con lo esperado. No se llama a verify: es el flujo que pidió ATC (generar → pagar → esperar el aviso).','Plan B: si el aviso nunca llega, la conciliación (cada 5 min) consulta verify una vez, cuando el QR ya venció.'],
+  data:'// handleWebhook (resumen)\nif ($aviso[\'codigoRespuesta\'] === \'SUCCESS\') {\n  confirm($pago, $aviso); // monto y moneda\n}\n\n// Plan B, solo QR vencidos sin aviso:\nGET qr/simple/v2/verify/153980\n→ { "estado": "PAGADO", "importe": 300.00, … }',
+  check:['Monto y moneda deben coincidir exacto (en el aviso es monto; en verify, importe).','Si el aviso no es de éxito, el pago sigue pendiente.'],
   fail:['No coincide: el pago queda en review, alerta al admin y no se extiende la suscripción.']},
- {a:2,b:2,k:'payself',t:'Marcar pagado y extender',
-  what:['Dentro de una transacción de base de datos y con el registro bloqueado: qr_payments pasa a paid, la factura a pagada y la suscripción suma un mes (pagado hasta 31/01/2027).','Se dispara el evento PaymentConfirmed.'],
-  data:'DB::transaction(function () {\n  $p = QrPayment::lockForUpdate()->find($id);\n  if ($p->status === "paid") return; // ya hecho\n  $p->markPaid(); $p->invoice->markPaid();\n  $p->invoice->subscription->extendOneMonth();\n});',
+ {a:2,b:2,k:'payself',t:'Marcar pagado y extender',st:'part:Parcial: pago listo, suscripción en fases 1 y 5',
+  what:['Con el registro bloqueado: qr_payments pasa a paid con quién pagó y su banco (hecho). La factura y la suscripción (+1 mes) se enganchan al evento en las fases 1 y 5.','Se dispara el evento QrPaymentPaid, una sola vez.'],
+  data:'// QrPaymentService (resumen)\nDB::transaction(function () {\n  $p = QrPayment::lockForUpdate()->findOrFail($id);\n  if (! $p->isPending()) return; // ya hecho\n  $ok = $importe === $p->amount\n     && $moneda === $p->currency;\n  $p->update([\'status\' => $ok ? \'paid\' : \'review\']);\n});\nQrPaymentPaid::dispatch($p);',
   check:['Idempotente: si el aviso llega dos veces, la segunda no hace nada.'],
-  fail:['Si algo falla dentro, se revierte todo y el job se reintenta.']},
- {a:2,b:1,k:'pay',t:'Avisar al sistema cliente',
+  fail:['Si algo falla dentro, se revierte todo y el webhook responde error. Si Enlace no reintenta, la conciliación lo recoge cuando el QR vence.']},
+ {a:2,b:1,k:'pay',t:'Avisar al sistema cliente',st:'todo:Pendiente, fase 5',
   what:['Un job manda el aviso a la URL que el sistema cliente registró, firmado con el secreto de ese cliente.','Si el sistema cliente no responde, reintenta: 1 min, 5 min, 30 min, 2 h.'],
   data:'POST https://sistema-cliente…/webhooks/solucion-digital\nX-Signature: sha256=<HMAC del cuerpo>\nX-Timestamp: 1796052764\n{ "event": "payment.confirmed",\n  "payment_id": "9b1e…c2",\n  "invoice": "inv_8F2K",\n  "paid_until": "2027-01-31" }',
   check:['Cada envío y su respuesta quedan registrados para soporte.'],
   fail:['Sistema cliente caído: los reintentos cubren; además el sistema cliente se pone al día con GET /subscription.']},
- {a:1,b:0,k:'pay',t:'"Pago confirmado"',
+ {a:1,b:0,k:'pay',t:'"Pago confirmado"',st:'todo:Pendiente, fase 6',
   what:['El sistema cliente verifica la firma y que el timestamp tenga menos de 5 minutos, actualiza su caché y quita el aviso o desbloquea.','El modal (por la consulta del paso 7) muestra "Pago confirmado. Pagado hasta el 31/01/2027".'],
   data:'(en el sistema cliente)\nhash_equals($firmaEsperada, $firmaRecibida)',
   check:['Sin firma válida, el sistema cliente ignora el aviso.'],
@@ -390,11 +410,11 @@ const N = [
   {id:'l6',c:'L',r:6,t:'proc',mod:'Servicio QR',tx:['Guarda QR, id de Enlace','y vencimiento'],p:5},
   {id:'l7',c:'L',r:7,t:'end',mod:'API',tx:['Devuelve el QR al sistema cliente'],p:6,ok:1},
   {id:'r0',c:'R',r:0,t:'start',mod:'Red Enlace',tx:['Enlace avisa al webhook'],p:10},
-  {id:'r1',c:'R',r:1,t:'dec',mod:'Webhook',tx:['¿Firma o IP de','Enlace válida?'],p:10},
+  {id:'r1',c:'R',r:1,t:'dec',mod:'Webhook',tx:['¿X-Webhook-Token es','el secreto del pago?'],p:10},
   {id:'r1n',c:'RS',r:1,t:'side',tx:['401, se','registra, fin'],bad:1},
-  {id:'r2',c:'R',r:2,t:'proc',mod:'Webhook',tx:['Guarda el aviso y','encola el job'],p:10},
-  {id:'r3',c:'R',r:3,t:'proc',mod:'Servicio QR',tx:['Consulta el estado a Enlace'],p:11},
-  {id:'rt',c:'RS',r:3,t:'tick',mod:'',tx:['Tarea cada 5 min','(aviso perdido)']},
+  {id:'r2',c:'R',r:2,t:'proc',mod:'Webhook',tx:['Guarda el aviso','(codigoRespuesta SUCCESS)'],p:10},
+  {id:'r3',c:'R',r:3,t:'proc',mod:'Servicio QR',tx:['Valida el aviso','(sin llamar a verify)'],p:11},
+  {id:'rt',c:'RS',r:3,t:'tick',mod:'',tx:['Plan B cada 5 min:','QR vencido → verify']},
   {id:'r4',c:'R',r:4,t:'dec',mod:'Servicio QR',tx:['¿Pagado y el','monto coincide?'],p:11},
   {id:'r4n',c:'RS',r:4,t:'side',tx:['review +','alerta admin'],bad:1},
   {id:'r5',c:'R',r:5,t:'dec',mod:'Servicio QR',tx:['¿Ya estaba','pagado?'],p:12},
@@ -459,7 +479,7 @@ groups.forEach(([g, name, sub, from, to]) => {
     html += `<article class="step${st.k.startsWith('pay')?' pay':''}" id="paso-${n+1}">
       <div class="num">${n+1}</div>
       <div>
-        <h3>${esc(st.t)}</h3>
+        <h3>${esc(st.t)}${st.st?(()=>{const [c,l]=st.st.split(':');return `<span class="stt ${c}">${esc(l)}</span>`})():''}</h3>
         <div class="who"><span class="chip">${esc(L[st.a])}</span>${st.a===st.b?'<span>dentro de sí misma</span>':`<span aria-hidden="true">→</span><span class="chip">${esc(L[st.b])}</span>`}</div>
         <div class="cols">
           <div><h4>Qué pasa</h4>${st.what.map(p=>`<p>${esc(p)}</p>`).join('')}</div>
@@ -474,7 +494,7 @@ document.getElementById('steps').innerHTML = html;
 
 const cases = [
   ['El QR venció y nadie pagó','La tarea programada lo marca expired. El sistema cliente muestra "El QR venció" y el usuario genera uno nuevo (vuelve al paso 2). La factura sigue pendiente.'],
-  ['El aviso de Enlace nunca llegó','Cada 5 minutos la tarea de conciliación pregunta a Enlace por los pagos pending. Si alguno está pagado, sigue desde el paso 11 como si hubiera llegado el aviso.'],
+  ['El aviso de Enlace nunca llegó','Cuando el QR vence sin aviso, la conciliación (cada 5 minutos) consulta verify una vez. Si está pagado, sigue desde el paso 12. Mientras el QR está vigente no se consulta: ATC pide esperar el aviso.'],
   ['El aviso llegó dos veces','El paso 12 bloquea el registro y ve que ya está paid: no hace nada. La suscripción nunca se extiende dos meses por un pago.'],
   ['Pagaron un QR que ya había vencido','Si Enlace cobró, el dinero entró: se acepta, se marca la factura pagada y queda una nota para revisión en el panel admin.'],
   ['El sistema cliente estaba caído cuando avisamos','El aviso se reintenta hasta 2 horas. Además, el sistema cliente pide GET /subscription al iniciar y cada hora, así se pone al día solo.'],
@@ -484,12 +504,23 @@ const cases = [
 ];
 document.getElementById('cases').innerHTML = cases.map(([t,p]) => `<div class="card"><span class="k">${esc(t)}</span><p>${esc(p)}</p></div>`).join('');
 
+const enl = [
+  ['POST','oauth-client-credentials/access-token?grant_type=client_credentials','Authorization: Basic <token de ATC>','access_token (3600 s)','EnlaceQrClient::accessToken'],
+  ['POST','qr/simple/v2/generate','access_token + client_id','numeroReferencia (ATC), estado, fechaExpiracion, qr (PNG base64)','EnlaceQrClient::generate'],
+  ['GET','qr/simple/v2/verify/{numeroReferencia}','access_token + client_id','estado, importe, moneda, clienteOrigen, bancoOrigen','EnlaceQrClient::verify'],
+  ['POST','qr/simple/v2/cancel/{numeroReferencia}','access_token + client_id','estado CANCELADO (solo si PENDIENTE)','EnlaceQrClient::cancel'],
+  ['POST','<nuestra URL>/webhooks/enlace','header X-Webhook-Token (key y value que mandamos)','codigoRespuesta, numeroReferencia, monto, moneda… hay que responder 200','EnlaceWebhookController']
+];
+document.getElementById('enl').innerHTML = enl.map(([m,r,a,d,c]) =>
+  `<tr><td data-l="Método" class="m">${esc(m)}</td><td data-l="Ruta"><code>${esc(r)}</code></td><td data-l="Autenticación">${esc(a)}</td><td data-l="Devuelve">${esc(d)}</td><td data-l="En el código"><code>${esc(c)}</code></td></tr>`).join('');
+
 const eps = [
-  ['GET','/api/v1/billing/subscription','Sistema cliente','Estado del plan: pagado hasta, facturas pendientes, días de gracia.'],
-  ['POST','/api/v1/billing/invoices/{invoice}/qr','Sistema cliente','Devuelve el QR de esa factura; si ya hay uno vigente, el mismo (pasos 2 a 6).'],
-  ['GET','/api/v1/billing/payments/{uuid}','Sistema cliente','Estado del pago: pending, paid, expired (paso 7).'],
-  ['POST','/webhooks/enlace','Red Enlace','Aviso de pago (paso 10).'],
-  ['POST','{callback_url del cliente}','Central','Aviso payment.confirmed firmado (paso 13).']
+  ['GET','/api/v1/billing/subscription','Sistema cliente','Estado del plan: pagado hasta, facturas pendientes, días de gracia. Pendiente (fase 3).'],
+  ['POST','/api/v1/billing/invoices/{invoice}/qr','Sistema cliente','Devuelve el QR de esa factura; si ya hay uno vigente, el mismo (pasos 2 a 6). Pendiente (fase 3).'],
+  ['GET','/api/v1/billing/payments/{uuid}','Sistema cliente','Estado del pago: pending, paid, expired (paso 7). Pendiente (fase 3).'],
+  ['GET/POST','/admin/cobros-qr','Panel admin','Generar QR de prueba, ver estado, consultar y anular. Implementado.'],
+  ['POST','/webhooks/enlace','Red Enlace','Aviso de pago (paso 10). Implementado.'],
+  ['POST','{callback_url del cliente}','Central','Aviso payment.confirmed firmado (paso 13). Pendiente (fase 5).']
 ];
 document.getElementById('eps').innerHTML = eps.map(([m,r,w,p]) =>
   `<tr><td data-l="Método" class="m">${esc(m)}</td><td data-l="Ruta"><code>${esc(r)}</code></td><td data-l="Quién llama">${esc(w)}</td><td data-l="Para qué">${esc(p)}</td></tr>`).join('');
@@ -498,8 +529,8 @@ const tbls = [
   ['clients',['un registro por sistema cliente','contacto y callback_url','secreto para firmar avisos','token API (Sanctum)']],
   ['subscriptions',['cliente y plan','monto mensual en centavos (BOB)','día de cobro y pagado hasta','activa, en gracia o suspendida']],
   ['invoices',['suscripción y periodo (2026-12)','monto y vencimiento','pendiente, pagada o anulada']],
-  ['qr_payments',['factura, uuid y monto','id de Enlace (único)','QR y vencimiento','pending, paid, expired, failed, review']],
-  ['payment_events',['cada aviso y consulta, tal cual llegó','auditoría y soporte']]
+  ['qr_payments (creada)',['payable (factura), uuid, monto en centavos','origin_reference y enlace_reference (únicas)','qr_image, expires_at, paid_at, pagador','hash del secreto del webhook','pending, paid, cancelled, expired, failed, review']],
+  ['qr_payment_events (creada)',['generate, webhook, verify, cancel, reference_taken, error','sin credenciales: auditoría y soporte']]
 ];
 document.getElementById('tbls').innerHTML = tbls.map(([n,items]) =>
   `<div class="card"><h3><code>${esc(n)}</code></h3><ul>${li(items)}</ul></div>`).join('');
@@ -507,20 +538,21 @@ document.getElementById('tbls').innerHTML = tbls.map(([n,items]) =>
 const rules = [
   'El monto sale de la factura en la central. El sistema cliente solo dice qué factura quiere pagar.',
   'Cada sistema cliente tiene su propio token y solo ve sus facturas.',
-  'Un pago se marca como pagado una sola vez: transacción con bloqueo y el id de Enlace único en la base.',
-  'El aviso de Enlace no basta: siempre se consulta el estado antes de extender la suscripción.',
+  'Un pago se marca como pagado una sola vez: transacción con bloqueo y referencias de Enlace únicas en la base.',
+  'Cada QR lleva su propio secreto de webhook (X-Webhook-Token); se guarda solo el hash.',
+  'El pago se confirma con el aviso de Enlace (secreto, referencia, monto y moneda). Verify solo si el aviso no llega: lo pide ATC.',
   'El aviso al sistema cliente va firmado (HMAC) y se reintenta con la cola.',
-  'Una tarea programada concilia pendientes y vence QR viejos.'
+  'Una tarea programada verifica los QR vencidos sin aviso y los cierra (pagados o vencidos).'
 ];
 document.getElementById('rules').innerHTML = li(rules);
 
 const phases = [
-  ['Clientes y facturas',['tablas clients, subscriptions, invoices','panel admin: alta del sistema cliente y su plan','tarea del día 1 que crea las facturas'],'Se prueba: crear el sistema cliente y ver su factura de diciembre.'],
-  ['Conexión con Red Enlace',['config y variables en .env','EnlaceQrClient: crear QR y consultar estado','tests con respuestas simuladas','página /admin/payments/test (solo super-admin)'],'Se prueba: generar un QR real en sandbox y pagarlo.'],
-  ['API para los sistemas',['Sanctum: un token por cliente','los 3 endpoints con permisos y límites','tests: un cliente no ve facturas de otro'],'Se prueba: pedir el QR con Postman usando el token del sistema cliente.'],
-  ['Confirmación del pago',['webhook /webhooks/enlace','job ConfirmQrPayment (pasos 11 y 12)','conciliación cada 5 minutos','tests de aviso doble y aviso perdido'],'Se prueba: pagar en sandbox y ver la suscripción extendida.'],
-  ['Avisos a los sistemas',['aviso firmado payment.confirmed','reintentos con la cola','registro de cada envío'],'Se prueba: un receptor de prueba recibe y valida la firma.'],
-  ['Integrar un sistema cliente',['cliente de la API en el sistema cliente','aviso de pago pendiente + modal con QR','receptor del aviso con verificación de firma','piloto real con un pago chico'],'Se prueba: Un sistema cliente paga su mes de punta a punta.']
+  ['Clientes y facturas — pendiente',['tablas clients, subscriptions, invoices','panel admin: alta del sistema cliente y su plan','tarea del día 1 que crea las facturas'],'Se prueba: crear el sistema cliente y ver su factura de diciembre.'],
+  ['Conexión con Red Enlace — hecha',['config/services.php enlace + variables ENLACE_*','EnlaceQrClient: token, generate, verify, cancel','tests con Http::fake','panel /admin/cobros-qr'],'Probado en sandbox: login, generar, verificar y anular.'],
+  ['API para los sistemas — pendiente',['Sanctum: un token por cliente','los 3 endpoints con permisos y límites','tests: un cliente no ve facturas de otro'],'Se prueba: pedir el QR con Postman usando el token del sistema cliente.'],
+  ['Confirmación del pago — hecha',['webhook /webhooks/enlace que confirma el pago (pasos 10 a 12)','plan B: qr-payments:reconcile verifica los QR vencidos sin aviso','tests de aviso doble, aviso no exitoso, perdido y monto distinto'],'Falta: un aviso real de ATC (webhook expuesto con URL https pública).'],
+  ['Avisos a los sistemas — pendiente',['aviso firmado payment.confirmed','reintentos con la cola','registro de cada envío'],'Se prueba: un receptor de prueba recibe y valida la firma.'],
+  ['Integrar un sistema cliente — pendiente',['cliente de la API en el sistema cliente','aviso de pago pendiente + modal con QR','receptor del aviso con verificación de firma','piloto real con un pago chico'],'Se prueba: Un sistema cliente paga su mes de punta a punta.']
 ];
 document.getElementById('phases').innerHTML = phases.map(([t,items,p]) =>
   `<div class="card"><h3>${esc(t)}</h3><ul>${li(items)}</ul><p>${esc(p)}</p></div>`).join('');
@@ -529,7 +561,7 @@ const qs = [
   ['¿En qué están hechos los sistemas cliente?','Si son Laravel, armo un paquete pequeño que se instala en cada uno (cliente de la API + verificación del aviso).'],
   ['¿Qué pasa si no pagan?','Días de gracia, aviso en pantalla, bloqueo parcial o total. Lo decide la central y el sistema cliente lo obedece.'],
   ['¿Monto fijo por cliente o por plan?','Define si el precio vive en la suscripción o en una tabla de planes.'],
-  ['La documentación de Red Enlace','Para saber si tienen webhook, cómo se autentica, si exigen IP autorizada y cuánto dura un QR.']
+  ['Credenciales de sandbox','Token Basic, client_id e idEstablecimiento de ATC en el .env, para la primera prueba real. (La documentación de Enlace ya está leída e implementada.)']
 ];
 document.getElementById('qs').innerHTML = qs.map(([q,a]) => `<div class="q"><h3>${esc(q)}</h3><p>${esc(a)}</p></div>`).join('');
 }

@@ -283,7 +283,7 @@ Hay 10 tests desactualizados: ver [SISTEMA.md § 13](SISTEMA.md#13-tests-y-calid
 | `docs/SISTEMA.md` | Visión general: stack, rutas, auth, permisos, seguridad, despliegue, pendientes |
 | `docs/ESTRUCTURA.md` | Este archivo |
 | `docs/integraciones/` | Una carpeta por integración externa, con su plan (`plan.md`) y su página visual (`index.html`) |
-| `docs/integraciones/cobros-qr/` | Central de cobros QR con Red Enlace: `plan.md` + `index.html` (diagramas interactivos) |
+| `docs/integraciones/cobros-qr/` | Central de cobros QR con Red Enlace: `plan.md`, `implementacion.md` (archivos del módulo y cómo probar) e `index.html` (diagramas interactivos) |
 | `.codex/memory.md`, `.codex/implementation.md` | Notas de trabajo de Codex (decisiones, historial) |
 | `.codex/*-guide.md` | Guías de aprendizaje: layout del admin, estructura de Vue, landing |
 | `CLAUDE.md` | Instrucciones para Claude Code |
@@ -305,3 +305,5 @@ Hay 10 tests desactualizados: ver [SISTEMA.md § 13](SISTEMA.md#13-tests-y-calid
 | Agregar una cabecera de seguridad | `app/Http/Middleware/SecurityHeaders.php` |
 | Configurar un servicio externo (Enlace, correo) | `.env` + `config/services.php` / `config/mail.php` |
 | Programar una tarea | `routes/console.php` con `Schedule::…` |
+| Agregar un webhook de otro servicio | `routes/webhooks.php` (fuera del grupo `web`) |
+| Tocar Cobros QR | Subcarpeta `CobrosQr` en controladores, modelos, servicios, enums, eventos y comandos; vista en `pages/admin/cobros-qr/`. Lista completa: [implementacion.md](integraciones/cobros-qr/implementacion.md) |

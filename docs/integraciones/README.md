@@ -5,15 +5,16 @@ Cada integración con un servicio externo tiene su propia carpeta, con el mismo 
 ```
 integraciones/
   <nombre>/
-    plan.md       plan escrito: flujo, endpoints, tablas, reglas, fases (Mermaid)
-    index.html    página visual con diagramas interactivos (abrir en el navegador)
+    plan.md            plan escrito: flujo, endpoints, tablas, reglas, fases (Mermaid)
+    implementacion.md  qué está hecho, archivos, cómo probar
+    index.html         página visual con diagramas interactivos (abrir en el navegador)
 ```
 
 ## Integraciones
 
 | Integración | Servicio | Estado | Plan | Página visual |
 |---|---|---|---|---|
-| Central de cobros QR | Red Enlace (QR interoperable) | Propuesta, sin implementar | [cobros-qr/plan.md](cobros-qr/plan.md) | [cobros-qr/index.html](cobros-qr/index.html) |
+| Central de cobros QR | Red Enlace (QR interoperable) | **En curso**: conector, pagos, webhook y panel listos y probados en sandbox ([implementacion.md](cobros-qr/implementacion.md)); el pago se confirma con el webhook (verify solo si no llega, pedido de ATC); faltan clientes, facturas y API | [cobros-qr/plan.md](cobros-qr/plan.md) | [cobros-qr/index.html](cobros-qr/index.html) |
 
 ## Cómo ver la página visual
 

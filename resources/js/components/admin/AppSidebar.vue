@@ -20,13 +20,13 @@
 
 // computed: función reactiva de Vue. Se re-ejecuta automáticamente cuando cambian
 // sus dependencias. Ideal para listas filtradas que dependen del estado del usuario.
-import { computed } from 'vue';
 
 // Link: componente de Inertia que navega entre páginas sin recargar el navegador.
 import { Link } from '@inertiajs/vue3';
 
 // Íconos de Lucide Vue. Cada importación es un componente de ícono SVG.
-import { LayoutGrid, ShieldCheck, Users } from 'lucide-vue-next';
+import { LayoutGrid, QrCode, ScrollText, ShieldCheck, Users } from 'lucide-vue-next';
+import { computed } from 'vue';
 
 // Componentes del sidebar.
 import NavMain from '@/components/admin/NavMain.vue';
@@ -105,6 +105,31 @@ const securityNavItems = computed<NavItem[]>(() => {
 // Lo usamos para no mostrar la sección vacía si el usuario no tiene ningún permiso.
 // .length > 0 → true si hay items, false si el array está vacío.
 const hasSecurityItems = computed(() => securityNavItems.value.length > 0);
+
+// ─────────────────────────────────────────────
+// GRUPO "COBROS" — módulo Cobros QR (subcarpetas CobrosQr)
+// ─────────────────────────────────────────────
+const billingNavItems = computed<NavItem[]>(() => {
+    const items: NavItem[] = [];
+
+    if (hasPermission('payments.view')) {
+        items.push({
+            title: 'Cobros QR',
+            href: '/admin/cobros-qr',
+            icon: QrCode,
+        });
+    }
+
+    if (hasPermission('payments.logs')) {
+        items.push({
+            title: 'Registro QR',
+            href: '/admin/cobros-qr/registro',
+            icon: ScrollText,
+        });
+    }
+
+    return items;
+});
 </script>
 
 <template>
@@ -182,6 +207,13 @@ const hasSecurityItems = computed(() => securityNavItems.value.length > 0);
                 v-if="hasSecurityItems"
                 label="Seguridad"
                 :items="securityNavItems"
+            />
+
+            <!-- Grupo "Cobros": solo si el usuario tiene payments.view -->
+            <NavMain
+                v-if="billingNavItems.length > 0"
+                label="Cobros"
+                :items="billingNavItems"
             />
 
         </SidebarContent>

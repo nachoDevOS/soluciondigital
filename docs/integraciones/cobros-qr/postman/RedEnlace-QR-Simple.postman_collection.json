@@ -1,0 +1,121 @@
+{
+    "info": {
+        "name": "Red Enlace - QR SIMPLE (sandbox)",
+        "description": "Doc: https://openhub.redenlace.com.bo/es/products/apis-de-cobro-mediante-qr/cobro-por-qr-simple\n\n1. Completar las variables de la colección: client_id, client_secret, establishment_id (NO guardar secretos en git: completarlas solo en Postman, columna Current value).\n2. Correr '1. Login (3.1)': guarda access_token solo.\n3. Correr '2. Generar QR (3.2)': guarda atc_reference (numeroReferencia de ATC).\n4. '3. Verificar' y '4. Cancelar' usan atc_reference.",
+        "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    },
+    "variable": [
+        { "key": "base_url", "value": "https://atcgwapitest.redenlace.com.bo/sandbox" },
+        { "key": "client_id", "value": "" },
+        { "key": "client_secret", "value": "" },
+        { "key": "establishment_id", "value": "" },
+        { "key": "establishment_name", "value": "Solucion Digital" },
+        { "key": "access_token", "value": "" },
+        { "key": "atc_reference", "value": "" }
+    ],
+    "item": [
+        {
+            "name": "1. Login (3.1) - obtener access_token",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "const j = pm.response.json();",
+                            "pm.test('token recibido', () => pm.expect(j.access_token).to.be.a('string'));",
+                            "if (j.access_token) pm.collectionVariables.set('access_token', j.access_token);"
+                        ]
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "auth": {
+                    "type": "basic",
+                    "basic": [
+                        { "key": "username", "value": "{{client_id}}", "type": "string" },
+                        { "key": "password", "value": "{{client_secret}}", "type": "string" }
+                    ]
+                },
+                "header": [
+                    { "key": "Content-Type", "value": "application/x-www-form-urlencoded" }
+                ],
+                "url": {
+                    "raw": "{{base_url}}/oauth-client-credentials/access-token?grant_type=client_credentials",
+                    "host": ["{{base_url}}"],
+                    "path": ["oauth-client-credentials", "access-token"],
+                    "query": [{ "key": "grant_type", "value": "client_credentials" }]
+                },
+                "description": "grant_type va SOLO en la URL. Body vacío. Si también se manda en el body, ATC responde 400 'Invalid grant_type format'. Respuesta OK: HTTP 201."
+            }
+        },
+        {
+            "name": "2. Generar QR (3.2)",
+            "event": [
+                {
+                    "listen": "test",
+                    "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                            "const j = pm.response.json();",
+                            "pm.test('success', () => pm.expect(j.success).to.eql(true));",
+                            "if (j.data && j.data.numeroReferencia) pm.collectionVariables.set('atc_reference', j.data.numeroReferencia);",
+                            "if (j.data && j.data.qr) pm.visualizer.set('<img style=\"width:280px\" src=\"data:image/png;base64,{{qr}}\"/><p>Ref ATC: {{ref}}</p>', { qr: j.data.qr, ref: j.data.numeroReferencia });"
+                        ]
+                    }
+                }
+            ],
+            "request": {
+                "method": "POST",
+                "header": [
+                    { "key": "access_token", "value": "{{access_token}}" },
+                    { "key": "client_id", "value": "{{client_id}}" },
+                    { "key": "Content-Type", "value": "application/json" }
+                ],
+                "body": {
+                    "mode": "raw",
+                    "raw": "{\n  \"glosa\": \"Pago de prueba\",\n  \"moneda\": \"BOB\",\n  \"monto\": 1.00,\n  \"numeroReferencia\": \"{{$timestamp}}\",\n  \"vigencia\": 900,\n  \"idEstablecimiento\": {{establishment_id}},\n  \"nombreEstablecimiento\": \"{{establishment_name}}\",\n  \"webhook\": {\n    \"url\": \"https://example.com/webhooks/enlace\",\n    \"key\": \"X-Webhook-Token\",\n    \"value\": \"prueba-postman\"\n  }\n}"
+                },
+                "url": {
+                    "raw": "{{base_url}}/qr/simple/v2/generate",
+                    "host": ["{{base_url}}"],
+                    "path": ["qr", "simple", "v2", "generate"]
+                },
+                "description": "Ver el QR: pestaña Visualize de la respuesta. Si da 401, probar el header Authorization: Bearer {{access_token}} en vez de access_token."
+            }
+        },
+        {
+            "name": "3. Verificar estado (4)",
+            "request": {
+                "method": "GET",
+                "header": [
+                    { "key": "access_token", "value": "{{access_token}}" },
+                    { "key": "client_id", "value": "{{client_id}}" },
+                    { "key": "Content-Type", "value": "application/json" }
+                ],
+                "url": {
+                    "raw": "{{base_url}}/qr/simple/v2/verify/{{atc_reference}}",
+                    "host": ["{{base_url}}"],
+                    "path": ["qr", "simple", "v2", "verify", "{{atc_reference}}"]
+                }
+            }
+        },
+        {
+            "name": "4. Cancelar QR (5)",
+            "request": {
+                "method": "POST",
+                "header": [
+                    { "key": "access_token", "value": "{{access_token}}" },
+                    { "key": "client_id", "value": "{{client_id}}" },
+                    { "key": "Content-Type", "value": "application/json" }
+                ],
+                "url": {
+                    "raw": "{{base_url}}/qr/simple/v2/cancel/{{atc_reference}}",
+                    "host": ["{{base_url}}"],
+                    "path": ["qr", "simple", "v2", "cancel", "{{atc_reference}}"]
+                }
+            }
+        }
+    ]
+}

@@ -61,3 +61,62 @@ export type FlashToast = {
     type: 'success' | 'info' | 'warning' | 'error';
     message: string;
 };
+
+// Cobros QR (Red Enlace). Coinciden con App\Http\Controllers\CobrosQr\QrPaymentController::present().
+export type QrPaymentStatus = 'pending' | 'paid' | 'cancelled' | 'expired' | 'failed' | 'review';
+
+export type QrPayment = {
+    uuid: string;
+    amount: string; // "300.00"
+    currency: string; // "BOB"
+    description: string;
+    status: QrPaymentStatus;
+    status_label: string;
+    origin_reference: string | null;
+    enlace_reference: string | null;
+    expires_at: string | null;
+    paid_at: string | null;
+    payer_name: string | null;
+    payer_bank: string | null;
+    created_at: string | null;
+    created_by: string | null;
+    qr_image: string | null; // PNG base64, solo en la consulta de estado y si está pendiente
+};
+
+export type EnlaceInfo = {
+    configured: boolean;
+    environment: 'sandbox' | 'producción';
+    validity: number; // segundos
+    webhook_url: string; // URL que se manda a Enlace para avisar el pago
+    webhook_public: boolean; // false = ATC no puede llegar (localhost / http)
+};
+
+export type QrPaymentLogEntry = {
+    id: number;
+    created_at: string | null;
+    type: string; // token | generate | verify | cancel | webhook | webhook_rejected | reference_taken | error
+    type_label: string;
+    direction: 'out' | 'in' | 'note'; // out = llamamos a Red Enlace · in = Red Enlace nos avisó · note = nota interna
+    method: string | null;
+    path: string | null;
+    url: string | null;
+    http_status: number | null;
+    result: 'ok' | 'error' | 'note';
+    duration_ms: number | null;
+    who: string;
+    payment: { uuid: string; origin_reference: string | null; enlace_reference: string | null } | null;
+    request_headers: Record<string, string | null> | null;
+    request_body: unknown;
+    response_body: unknown;
+    payload: unknown;
+};
+
+export type Paginated<T> = {
+    data: T[];
+    current_page: number;
+    last_page: number;
+    total: number;
+    from: number | null;
+    to: number | null;
+    links: Array<{ url: string | null; label: string; active: boolean }>;
+};

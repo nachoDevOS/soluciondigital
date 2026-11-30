@@ -32,6 +32,10 @@ class RolesAndPermissionsSeeder extends Seeder
             'settings.view',    // Acceder a la configuración de perfil/seguridad
             'roles.view',       // Ver la lista de roles y sus permisos
             'roles.edit',       // Modificar permisos de un rol (solo super-admin)
+            'payments.view',    // Cobros QR: ver pagos y consultar su estado
+            'payments.create',  // Cobros QR: generar QR de cobro
+            'payments.cancel',  // Cobros QR: anular un QR pendiente
+            'payments.logs',    // Cobros QR: ver el registro de llamadas a Red Enlace (lo enviado y lo recibido)
         ];
 
         // firstOrCreate: si el permiso ya existe en DB no lo duplica, si no existe lo crea.
@@ -63,6 +67,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'users.edit',
             'settings.view',
             'roles.view',       // admin puede VER roles pero no editarlos
+            'payments.view',    // admin puede ver los cobros QR
             // Nota: 'users.delete' y 'roles.edit' NO están aquí — solo super-admin los tiene.
         ]);
 

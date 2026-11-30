@@ -16,7 +16,7 @@ Laravel 13 + Inertia.js v3 + Vue 3 (TypeScript) + Tailwind CSS v4 + Laravel Fort
 
 ```bash
 composer setup      # primera instalación
-composer run dev    # Laravel + queue + logs + Vite en paralelo
+composer run dev    # serve + queue + schedule:work + Vite (sin pail: no corre en Windows)
 composer test       # config:clear + pint:check + pest
 composer lint       # Pint auto-corrige
 composer ci:check   # lint + format + types + tests completo
@@ -134,9 +134,15 @@ Roles `editor`, `admin`, `super-admin` en `RolesAndPermissionsSeeder`. Rutas adm
 
 `SecurityHeaders` middleware, `trustHosts()`, URL forzada a `APP_URL` en producción, seeder exige `ADMIN_PASSWORD` en producción, `User implements MustVerifyEmail`. Tests en `tests/Feature/SecurityTest.php`.
 
+### Integraciones / módulos
+
+Cada integración usa las carpetas estándar de Laravel con subcarpeta propia (`app/Http/Controllers/CobrosQr/`, `app/Models/CobrosQr/`, `app/Services/CobrosQr/`, `pages/admin/cobros-qr/`…). Migraciones en `database/migrations`, permisos en `RolesAndPermissionsSeeder`, rutas en `routes/<modulo>.php` incluido desde `web.php`, webhooks en `routes/webhooks.php` (fuera de `web`).
+
+Cobros QR (Red Enlace): `docs/integraciones/cobros-qr/implementacion.md`.
+
 ### Documentación
 
-`docs/` — `SISTEMA.md` (visión general), `ESTRUCTURA.md` (archivo por archivo), `integraciones/<nombre>/` (plan.md + index.html por integración; `cobros-qr/` = central de cobros QR Red Enlace para sistemas cliente, no implementado). Actualizar al agregar módulos, rutas, tablas o permisos.
+`docs/` — `SISTEMA.md` (visión general), `ESTRUCTURA.md` (archivo por archivo), `ENTORNO.md` (cada variable de `.env`; actualizar al agregar una), `integraciones/<nombre>/` (plan.md + implementacion.md + index.html por integración; `cobros-qr/` = central de cobros QR Red Enlace para sistemas cliente: conector/webhook/panel hechos y probados en sandbox; el webhook confirma el pago y `verify` es solo plan B para QR vencidos sin aviso (pedido de ATC); faltan clientes/facturas/API). Actualizar al agregar módulos, rutas, tablas o permisos.
 
 ## Convenciones
 

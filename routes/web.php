@@ -86,3 +86,6 @@ Route::redirect('/dashboard', '/admin/dashboard');
 
 // Rutas de configuración de perfil/seguridad/apariencia (auth requerido, sin prefijo admin).
 require __DIR__.'/settings.php';
+
+// Cobros QR (Red Enlace): panel /admin/cobros-qr. El webhook está en routes/webhooks.php.
+require __DIR__.'/cobros-qr.php';

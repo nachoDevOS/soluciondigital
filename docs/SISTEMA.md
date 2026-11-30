@@ -35,7 +35,7 @@ Un solo proyecto Laravel con tres caras:
 
 No hay registro público: los usuarios se crean con el seeder o desde la base.
 
-**Próximo paso:** convertirlo en la **central de cobros** de los sistemas que Solución Digital alquila (los sistemas cliente), cobrando la mensualidad por QR de Red Enlace. Ver [integraciones/cobros-qr/plan.md](integraciones/cobros-qr/plan.md).
+**En curso:** el módulo **Cobros QR** (conector Red Enlace, pagos, webhook, panel `/admin/cobros-qr`) ya está implementado: ver [integraciones/cobros-qr/implementacion.md](integraciones/cobros-qr/implementacion.md). **Siguiente:** convertirlo en la **central de cobros** de los sistemas que Solución Digital alquila (los sistemas cliente), cobrando la mensualidad por QR de Red Enlace. Ver [integraciones/cobros-qr/plan.md](integraciones/cobros-qr/plan.md).
 
 ---
 
@@ -68,15 +68,15 @@ No hay registro público: los usuarios se crean con el seeder o desde la base.
 ```bash
 composer setup          # composer install, .env, key:generate, migrate, npm install, build
 php artisan db:seed     # roles, permisos y el super-admin
-composer run dev        # servidor + cola + logs (pail) + Vite, todo junto
+composer run dev        # servidor + cola + scheduler + Vite, todo junto
 ```
 
-`.env` mínimo para desarrollo (partiendo de `.env.example`):
+`.env` mínimo para desarrollo (partiendo de `.env.example`). Todas las variables explicadas en [ENTORNO.md](ENTORNO.md):
 
 ```dotenv
 APP_ENV=local
-APP_URL=http://localhost:8000
-DB_CONNECTION=sqlite        # en local; MySQL en producción
+APP_URL=http://127.0.0.1:8000
+DB_CONNECTION=mysql         # Laragon; sqlite también sirve en local
 ADMIN_EMAIL=admin@soluciondigital.dev
 ADMIN_PASSWORD=             # vacío en local = "password"; obligatorio en producción
 ```
@@ -203,6 +203,18 @@ Salida de `php artisan route:list` (sin rutas internas de paquetes).
 | GET | `/admin/roles` | `admin.roles` | `roles.view` |
 | POST | `/admin/roles` | `admin.roles.store` | `roles.edit` |
 | PUT | `/admin/roles/{role}` | `admin.roles.update` | `roles.edit` (el rol `super-admin` no se puede editar) |
+| GET | `/admin/cobros-qr` | `admin.cobros-qr.index` | `payments.view` |
+| GET | `/admin/cobros-qr/registro` | `admin.cobros-qr.log` | `payments.logs` |
+| POST | `/admin/cobros-qr` | `admin.cobros-qr.store` | `payments.create` |
+| GET | `/admin/cobros-qr/{uuid}/status` | `admin.cobros-qr.status` | `payments.view` |
+| POST | `/admin/cobros-qr/{uuid}/refresh` | `admin.cobros-qr.refresh` | `payments.view` |
+| POST | `/admin/cobros-qr/{uuid}/cancel` | `admin.cobros-qr.cancel` | `payments.cancel` |
+
+### Webhooks (`routes/webhooks.php`, sin sesión ni CSRF)
+
+| Método | Ruta | Nombre | Protección |
+|---|---|---|---|
+| POST | `/webhooks/enlace` | `webhooks.enlace` | Aviso de pago de Red Enlace: **confirma el pago**. Secreto por pago en `X-Webhook-Token` + `throttle:120,1`. Necesita URL https pública |
 
 ### Settings
 
@@ -262,6 +274,10 @@ Implementado con Spatie. Se crean en `RolesAndPermissionsSeeder` (idempotente, s
 | `settings.view` | | ✅ | ✅ | **sin uso todavía** (settings solo pide `auth`) |
 | `roles.view` | | ✅ | ✅ | ruta + sidebar |
 | `roles.edit` | | | ✅ | crear rol / editar permisos |
+| `payments.view` | | ✅ | ✅ | Cobros QR: ver, consultar estado |
+| `payments.create` | | | ✅ | Cobros QR: generar QR |
+| `payments.cancel` | | | ✅ | Cobros QR: anular QR |
+| `payments.logs` | | | ✅ | Cobros QR: ver el registro de llamadas a Red Enlace (lo enviado y lo recibido) |
 
 `super-admin` recibe `Permission::all()`: cualquier permiso nuevo que agregue el seeder le llega al volver a correrlo. Su rol **no se puede editar desde la interfaz**, para no perder el acceso a la gestión de roles.
 
@@ -375,6 +391,8 @@ return back()->with(['toast' => ['type' => 'success', 'message' => 'Guardado']])
 | `cache`, `cache_locks` | Laravel | Caché (driver `database`) |
 | `jobs`, `job_batches`, `failed_jobs` | Laravel | Cola (driver `database`) |
 | `permissions`, `roles`, `model_has_permissions`, `model_has_roles`, `role_has_permissions` | Spatie | Roles y permisos |
+| `qr_payments` | Cobros QR | Cada QR generado en Red Enlace: monto en centavos, referencias, estado, QR, quién pagó |
+| `qr_payment_events` | Cobros QR | Registro de cada llamada a Enlace y cada webhook: `endpoint`, `http_status`, `duration_ms`, `request` y `response` (tokens y secretos enmascarados), `user_id` (quién la disparó) |
 
 - **Motor:** SQLite en local, MySQL en producción. Los tests usan SQLite en memoria (`phpunit.xml`).
 - **Modelo:** el único modelo propio es `User`. Asignación masiva limitada a `name`, `email` y `password`; ocultos al serializar: `password`, `two_factor_secret`, `two_factor_recovery_codes` y `remember_token`.
@@ -454,7 +472,8 @@ Checklist antes de publicar:
 - [ ] `php artisan db:seed --force` (solo la primera vez)
 - [ ] `php artisan config:cache && php artisan route:cache && php artisan view:cache`
 - [ ] Worker de cola corriendo (`php artisan queue:work`) con supervisor o similar.
-- [ ] Cron para el scheduler: `* * * * * php artisan schedule:run` (lo va a necesitar la central de cobros).
+- [ ] Cron para el scheduler: `* * * * * php artisan schedule:run` (conciliación de Cobros QR cada 5 min: verifica solo los QR vencidos sin aviso).
+- [ ] Variables `ENLACE_*` de producción (las entrega ATC después de aprobar el sandbox). `ENLACE_WEBHOOK_URL` vacía: usa `APP_URL/webhooks/enlace`, que tiene que ser https y accesible desde internet.
 - [ ] HTTPS activo, y el vhost respondiendo solo al dominio real.
 - [ ] `composer audit` y `npm audit` limpios.
 
