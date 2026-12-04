@@ -113,7 +113,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    A([Enlace avisa al webhook]) --> B{"Webhook<br/>¿X-Webhook-Token es el secreto de ese pago?"}
+    A([Enlace avisa al webhook]) --> B{"Webhook<br/>¿x-api-key es el secreto de ese pago?"}
     B -- no --> B1[401, se registra, fin]
     B -- sí --> C{"Servicio QR<br/>¿codigoRespuesta SUCCESS?"}
     C -- no --> C1[200, sigue pendiente]
@@ -162,7 +162,7 @@ sequenceDiagram
 
     rect rgba(11,138,74,0.10)
     Note over SD,E: C. Confirmar (todo dentro de la central)
-    E->>SD: webhook (header X-Webhook-Token)
+    E->>SD: webhook (header x-api-key)
     SD->>SD: valida secreto, referencia, monto y moneda
     SD->>SD: marca pagado, extiende suscripción
     SD-->>E: HTTP 200
@@ -259,7 +259,7 @@ client_id: <client_id de ATC>
   "numeroReferencia": "41", "vigencia": 900,
   "idEstablecimiento": <id de ATC>, "nombreEstablecimiento": "Solucion Digital",
   "webhook": { "url": "https://<central>/webhooks/enlace",
-               "key": "X-Webhook-Token", "value": "<secreto de este pago>" } }
+               "key": "x-api-key", "value": "<secreto de este pago>" } }
 ```
 
 **Se valida:**
@@ -342,7 +342,7 @@ La URL tiene que ser **https pública**: ATC no acepta `localhost`. En local se 
 
 ```http
 POST /webhooks/enlace
-X-Webhook-Token: <secreto de este pago>
+x-api-key: <secreto de este pago>
 
 { "detalleRespuesta": "Transacción procesada correctamente", "codigoRespuesta": "SUCCESS",
   "numeroReferencia": "153980", "monto": 300.00, "fechaHoraTransaccion": "2026-12-02T15:12:44",
@@ -352,7 +352,7 @@ X-Webhook-Token: <secreto de este pago>
 ```
 
 **Se valida:**
-- `X-Webhook-Token` tiene que coincidir con el secreto **de ese pago** (se compara el hash con `hash_equals`). Enlace no documenta firma ni IPs fijas: este secreto por pago es la protección.
+- `x-api-key` tiene que coincidir con el secreto **de ese pago** (se compara el hash con `hash_equals`). Enlace no documenta firma ni IPs fijas: este secreto por pago es la protección.
 - Se busca el pago por `numeroReferencia`: según la doc es la de ATC, pero se aceptan las dos.
 - La ruta está en `routes/webhooks.php`, fuera del grupo `web` (sin sesión ni CSRF), con `throttle:120,1`.
 
@@ -550,7 +550,7 @@ erDiagram
 1. **El monto sale de la factura en la central.** El sistema cliente solo dice qué factura quiere pagar.
 2. **Cada sistema cliente tiene su propio token** y solo ve sus facturas. Si un token se filtra, se revoca sin afectar a los demás.
 3. **Un pago se marca como pagado una sola vez:** transacción con bloqueo, y las referencias de Enlace únicas en la base.
-3b. **Cada QR lleva su propio secreto de webhook** (`X-Webhook-Token`), y en la base se guarda solo su hash.
+3b. **Cada QR lleva su propio secreto de webhook** (`x-api-key`), y en la base se guarda solo su hash.
 4. **El aviso de Enlace no alcanza:** siempre se consulta el estado antes de extender la suscripción.
 5. **El aviso al sistema cliente va firmado (HMAC)** y se reintenta con la cola.
 6. **Una tarea programada** concilia los pendientes y vence los QR viejos.

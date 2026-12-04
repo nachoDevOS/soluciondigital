@@ -75,7 +75,7 @@
                 ],
                 "body": {
                     "mode": "raw",
-                    "raw": "{\n  \"glosa\": \"Pago de prueba\",\n  \"moneda\": \"BOB\",\n  \"monto\": 1.00,\n  \"numeroReferencia\": \"{{$timestamp}}\",\n  \"vigencia\": 900,\n  \"idEstablecimiento\": {{establishment_id}},\n  \"nombreEstablecimiento\": \"{{establishment_name}}\",\n  \"webhook\": {\n    \"url\": \"https://example.com/webhooks/enlace\",\n    \"key\": \"X-Webhook-Token\",\n    \"value\": \"prueba-postman\"\n  }\n}"
+                    "raw": "{\n  \"glosa\": \"Pago de prueba\",\n  \"moneda\": \"BOB\",\n  \"monto\": 1.00,\n  \"numeroReferencia\": \"{{$timestamp}}\",\n  \"vigencia\": 900,\n  \"idEstablecimiento\": {{establishment_id}},\n  \"nombreEstablecimiento\": \"{{establishment_name}}\",\n  \"webhook\": {\n    \"url\": \"https://example.com/webhooks/enlace\",\n    \"key\": \"x-api-key\",\n    \"value\": \"prueba-postman\"\n  }\n}"
                 },
                 "url": {
                     "raw": "{{base_url}}/qr/simple/v2/generate",

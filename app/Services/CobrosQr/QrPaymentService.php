@@ -22,7 +22,8 @@ use Illuminate\Support\Str;
 class QrPaymentService
 {
     // Header que Enlace nos devuelve en el webhook con el secreto de cada pago.
-    public const WEBHOOK_HEADER = 'X-Webhook-Token';
+    // Nombre del header con el que ATC llama al callback. ATC solo acepta: x-api-key, api_key o basic.
+    public const WEBHOOK_HEADER = 'x-api-key';
 
     public function __construct(private readonly EnlaceQrClient $enlace) {}
 

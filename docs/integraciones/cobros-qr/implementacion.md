@@ -59,6 +59,7 @@ El sistema está adaptado a eso (ver § 2). Antes, el modal del panel consultaba
 | 7 | Webhook: `monto` (aviso) vs `importe` (verify) | Se aceptan los dos al comparar el monto pagado |
 | 8 | ¿El webhook trae nuestra referencia o la de ATC? | Por la doc, la de ATC. Igual se buscan las dos |
 | 9 | Zona horaria de las fechas | Se asume `America/La_Paz` (`ENLACE_TIMEZONE`) y se guardan en UTC |
+| 11 | Nombre del header del callback (`webhook.key`) | **ATC solo acepta `x-api-key`, `api_key` o `basic`** (indicación de ATC, 2026-11-30). Usamos `x-api-key`. Con otro nombre (antes mandábamos `X-Webhook-Token`) **no llega el aviso** |
 | 10 | ¿El webhook se reintenta si falla? | No está documentado. Por eso existe la conciliación |
 
 ## 2. Cómo funciona
@@ -78,11 +79,11 @@ sequenceDiagram
     A->>C: POST /admin/cobros-qr (monto, glosa)
     C->>S: create()
     S->>S: guarda pago pending + secreto (hash)
-    S->>E: token (Basic, en caché 59 min) y generate (webhook url + X-Webhook-Token)
+    S->>E: token (Basic, en caché 59 min) y generate (webhook url + x-api-key)
     E-->>S: numeroReferencia ATC + QR
     C-->>A: modal con QR (el navegador lee /status cada 4 s: solo base de datos)
     Note over A,E: El cliente paga con la app de su banco
-    E->>W: POST aviso (codigoRespuesta SUCCESS, monto, moneda…) + X-Webhook-Token
+    E->>W: POST aviso (codigoRespuesta SUCCESS, monto, moneda…) + x-api-key
     W->>S: handleWebhook(): secreto OK, referencia OK, monto y moneda iguales
     S-->>S: paid (con bloqueo, una sola vez) + evento QrPaymentPaid
     W-->>E: HTTP 200

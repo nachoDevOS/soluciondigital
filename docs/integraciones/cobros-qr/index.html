@@ -307,7 +307,7 @@ const steps = [
   fail:['Factura anulada o vencida hace mucho: 409 con mensaje para el usuario.']},
  {a:2,b:3,k:'',t:'Crear el QR en Red Enlace',st:'done:Implementado',
   what:['Pide un token OAuth 2.0 con el token Basic del .env. Dura 3600 s y se guarda en caché.','Llama a generate con glosa, monto, nuestro numeroReferencia, la vigencia y la URL del webhook con el secreto de este pago (Enlace lo devuelve en el header cuando avisa).'],
-  data:'POST qr/simple/v2/generate\naccess_token: <token OAuth>\nclient_id: <de ATC>\n\n{ "glosa": "Mensualidad 2026-12",\n  "moneda": "BOB", "monto": 300.00,\n  "numeroReferencia": "41",\n  "vigencia": 900,\n  "idEstablecimiento": <de ATC>,\n  "nombreEstablecimiento": "Solucion Digital",\n  "webhook": {\n    "url": "https://<central>/webhooks/enlace",\n    "key": "X-Webhook-Token",\n    "value": "<secreto de este pago>" } }',
+  data:'POST qr/simple/v2/generate\naccess_token: <token OAuth>\nclient_id: <de ATC>\n\n{ "glosa": "Mensualidad 2026-12",\n  "moneda": "BOB", "monto": 300.00,\n  "numeroReferencia": "41",\n  "vigencia": 900,\n  "idEstablecimiento": <de ATC>,\n  "nombreEstablecimiento": "Solucion Digital",\n  "webhook": {\n    "url": "https://<central>/webhooks/enlace",\n    "key": "x-api-key",\n    "value": "<secreto de este pago>" } }',
   check:['Timeout de 15 segundos.','Sin reintento automático: reintentar podría crear dos QR.','Se registra en qr_payment_events, sin credenciales.'],
   fail:['Enlace caído: qr_payments queda failed y el sistema cliente recibe 502 "Intentá de nuevo en un momento".']},
  {a:3,b:2,k:'ret',t:'Enlace devuelve el QR',st:'done:Implementado',
@@ -337,8 +337,8 @@ const steps = [
   fail:['Si el banco tarda, el aviso llega unos minutos después. Si nunca llega, la conciliación consulta verify cuando el QR vence.']},
  {a:3,b:2,k:'pay',t:'Enlace avisa: pagado',st:'done:Implementado',
   what:['Enlace llama a la URL que le pasamos en el paso 4, con el header que elegimos. La central guarda el aviso en qr_payment_events, lo procesa (paso 11) y responde 200 (Enlace lo exige).','La URL tiene que ser https pública: ATC no acepta localhost. En local se usa un túnel (cloudflared).'],
-  data:'POST /webhooks/enlace\nX-Webhook-Token: <secreto de este pago>\n\n{ "codigoRespuesta": "SUCCESS",\n  "detalleRespuesta": "Transacción procesada correctamente",\n  "numeroReferencia": "153980",\n  "monto": 300.00, "moneda": "BOB",\n  "fechaHoraTransaccion": "2026-12-02T15:12:44",\n  "clienteOrigen": { "nombreCliente": "Juan Perez", … },\n  "bancoOrigen": { "nombreBanco": "Banco Unión", … } }',
-  check:['X-Webhook-Token debe ser el secreto de ESE pago (hash_equals). Enlace no documenta firma ni IPs fijas.','Se busca por numeroReferencia: según la doc es el de ATC, pero se aceptan los dos.','Ruta fuera del grupo web (sin sesión ni CSRF), throttle 120/min.'],
+  data:'POST /webhooks/enlace\nx-api-key: <secreto de este pago>\n\n{ "codigoRespuesta": "SUCCESS",\n  "detalleRespuesta": "Transacción procesada correctamente",\n  "numeroReferencia": "153980",\n  "monto": 300.00, "moneda": "BOB",\n  "fechaHoraTransaccion": "2026-12-02T15:12:44",\n  "clienteOrigen": { "nombreCliente": "Juan Perez", … },\n  "bancoOrigen": { "nombreBanco": "Banco Unión", … } }',
+  check:['x-api-key debe ser el secreto de ESE pago (hash_equals). Enlace no documenta firma ni IPs fijas.','Se busca por numeroReferencia: según la doc es el de ATC, pero se aceptan los dos.','Ruta fuera del grupo web (sin sesión ni CSRF), throttle 120/min.'],
   fail:['Secreto incorrecto o pago inexistente: 401, se registra como webhook_rejected y no se hace nada más.']},
  {a:2,b:2,k:'self',t:'Validar el aviso',st:'done:Implementado',
   what:['Si el aviso trae codigoRespuesta SUCCESS, se compara su monto y moneda con lo esperado. No se llama a verify: es el flujo que pidió ATC (generar → pagar → esperar el aviso).','Plan B: si el aviso nunca llega, la conciliación (cada 5 min) consulta verify una vez, cuando el QR ya venció.'],
@@ -410,7 +410,7 @@ const N = [
   {id:'l6',c:'L',r:6,t:'proc',mod:'Servicio QR',tx:['Guarda QR, id de Enlace','y vencimiento'],p:5},
   {id:'l7',c:'L',r:7,t:'end',mod:'API',tx:['Devuelve el QR al sistema cliente'],p:6,ok:1},
   {id:'r0',c:'R',r:0,t:'start',mod:'Red Enlace',tx:['Enlace avisa al webhook'],p:10},
-  {id:'r1',c:'R',r:1,t:'dec',mod:'Webhook',tx:['¿X-Webhook-Token es','el secreto del pago?'],p:10},
+  {id:'r1',c:'R',r:1,t:'dec',mod:'Webhook',tx:['¿x-api-key es','el secreto del pago?'],p:10},
   {id:'r1n',c:'RS',r:1,t:'side',tx:['401, se','registra, fin'],bad:1},
   {id:'r2',c:'R',r:2,t:'proc',mod:'Webhook',tx:['Guarda el aviso','(codigoRespuesta SUCCESS)'],p:10},
   {id:'r3',c:'R',r:3,t:'proc',mod:'Servicio QR',tx:['Valida el aviso','(sin llamar a verify)'],p:11},
@@ -509,7 +509,7 @@ const enl = [
   ['POST','qr/simple/v2/generate','access_token + client_id','numeroReferencia (ATC), estado, fechaExpiracion, qr (PNG base64)','EnlaceQrClient::generate'],
   ['GET','qr/simple/v2/verify/{numeroReferencia}','access_token + client_id','estado, importe, moneda, clienteOrigen, bancoOrigen','EnlaceQrClient::verify'],
   ['POST','qr/simple/v2/cancel/{numeroReferencia}','access_token + client_id','estado CANCELADO (solo si PENDIENTE)','EnlaceQrClient::cancel'],
-  ['POST','<nuestra URL>/webhooks/enlace','header X-Webhook-Token (key y value que mandamos)','codigoRespuesta, numeroReferencia, monto, moneda… hay que responder 200','EnlaceWebhookController']
+  ['POST','<nuestra URL>/webhooks/enlace','header x-api-key (key y value que mandamos)','codigoRespuesta, numeroReferencia, monto, moneda… hay que responder 200','EnlaceWebhookController']
 ];
 document.getElementById('enl').innerHTML = enl.map(([m,r,a,d,c]) =>
   `<tr><td data-l="Método" class="m">${esc(m)}</td><td data-l="Ruta"><code>${esc(r)}</code></td><td data-l="Autenticación">${esc(a)}</td><td data-l="Devuelve">${esc(d)}</td><td data-l="En el código"><code>${esc(c)}</code></td></tr>`).join('');
@@ -539,7 +539,7 @@ const rules = [
   'El monto sale de la factura en la central. El sistema cliente solo dice qué factura quiere pagar.',
   'Cada sistema cliente tiene su propio token y solo ve sus facturas.',
   'Un pago se marca como pagado una sola vez: transacción con bloqueo y referencias de Enlace únicas en la base.',
-  'Cada QR lleva su propio secreto de webhook (X-Webhook-Token); se guarda solo el hash.',
+  'Cada QR lleva su propio secreto de webhook (x-api-key); se guarda solo el hash.',
   'El pago se confirma con el aviso de Enlace (secreto, referencia, monto y moneda). Verify solo si el aviso no llega: lo pide ATC.',
   'El aviso al sistema cliente va firmado (HMAC) y se reintenta con la cola.',
   'Una tarea programada verifica los QR vencidos sin aviso y los cierra (pagados o vencidos).'

@@ -214,7 +214,7 @@ Salida de `php artisan route:list` (sin rutas internas de paquetes).
 
 | Método | Ruta | Nombre | Protección |
 |---|---|---|---|
-| POST | `/webhooks/enlace` | `webhooks.enlace` | Aviso de pago de Red Enlace: **confirma el pago**. Secreto por pago en `X-Webhook-Token` + `throttle:120,1`. Necesita URL https pública |
+| POST | `/webhooks/enlace` | `webhooks.enlace` | Aviso de pago de Red Enlace: **confirma el pago**. Secreto por pago en `x-api-key` + `throttle:120,1`. Necesita URL https pública |
 
 ### Settings
 
